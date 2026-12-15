@@ -1,0 +1,624 @@
+/*
+ * Rice Management - Modern UI layer
+ * Loaded last (from src/index.js) so it sits on top of bootstrap, Skote
+ * (app.min.css) and admin-page-theme.css. Styling only: no markup or
+ * behaviour depends on this file, so deleting the import restores the old look.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/* ------------------------------------------------------------------ */
+:root {
+  --ui-font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --ui-primary: #2f5bd3;
+  --ui-primary-600: #2449b4;
+  --ui-primary-700: #1d3a8f;
+  --ui-primary-soft: #ecf1fe;
+  --ui-accent: #10a37f;          /* rice-field green, used for success / live states */
+  --ui-accent-soft: #e6f6f1;
+  --ui-warn: #f59e0b;
+  --ui-danger: #e5484d;
+
+  --ui-page: #f3f5f9;
+  --ui-card: #ffffff;
+  --ui-ink: #101828;
+  --ui-text: #344054;
+  --ui-muted: #667085;
+  --ui-border: #e6e9f0;
+  --ui-border-strong: #d0d5dd;
+  --ui-row-hover: #f6f8fd;
+  --ui-th-bg: #f5f7fb;
+  --ui-th-text: #475467;
+  --ui-th-head: linear-gradient(180deg, #243a7a 0%, #1b2d63 100%);
+  --ui-th-head-solid: #1f3370;
+  --ui-row-alt: #fafbfd;
+
+  --ui-radius-sm: 8px;
+  --ui-radius: 12px;
+  --ui-radius-lg: 16px;
+  --ui-shadow-xs: 0 1px 2px rgba(16, 24, 40, .05);
+  --ui-shadow: 0 1px 3px rgba(16, 24, 40, .06), 0 1px 2px rgba(16, 24, 40, .04);
+  --ui-shadow-md: 0 8px 24px -6px rgba(16, 24, 40, .12);
+  --ui-shadow-lg: 0 24px 48px -12px rgba(16, 24, 40, .22);
+  --ui-ring: 0 0 0 4px rgba(47, 91, 211, .14);
+
+  --ui-sidebar-bg: linear-gradient(180deg, #0d1b3e 0%, #0a1530 100%);
+  --ui-sidebar-text: #c3cee6;
+  --ui-sidebar-muted: #6f80a8;
+  --ui-sidebar-hover: rgba(255, 255, 255, .06);
+  --ui-sidebar-active: linear-gradient(90deg, #2f5bd3 0%, #3b6cf0 100%);
+}
+
+[data-theme="dark"] {
+  --ui-primary: #6d93f2;
+  --ui-primary-600: #5a82ea;
+  --ui-primary-700: #4a70d6;
+  --ui-primary-soft: #1a2a4d;
+  --ui-accent-soft: #10302a;
+
+  --ui-page: #0b1222;
+  --ui-card: #131c31;
+  --ui-ink: #eef2fb;
+  --ui-text: #c9d3e8;
+  --ui-muted: #8f9cba;
+  --ui-border: #243150;
+  --ui-border-strong: #2f3d5e;
+  --ui-row-hover: #18233d;
+  --ui-th-bg: #17213a;
+  --ui-th-text: #aab6d1;
+  --ui-th-head: linear-gradient(180deg, #22386f 0%, #1a2b57 100%);
+  --ui-th-head-solid: #1e3163;
+  --ui-row-alt: #111a2e;
+
+  --ui-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+  --ui-shadow-md: 0 8px 24px -6px rgba(0, 0, 0, .55);
+  --ui-shadow-lg: 0 24px 48px -12px rgba(0, 0, 0, .7);
+  --ui-ring: 0 0 0 4px rgba(109, 147, 242, .2);
+
+  --ui-sidebar-bg: linear-gradient(180deg, #0a1328 0%, #070e1f 100%);
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+html body {
+  font-family: var(--ui-font);
+  background: var(--ui-page);
+  color: var(--ui-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+html body h1, html body h2, html body h3,
+html body h4, html body h5, html body h6 {
+  font-family: var(--ui-font);
+  color: var(--ui-ink);
+  letter-spacing: -.015em;
+}
+::selection { background: rgba(47, 91, 211, .18); }
+
+/* thin, quiet scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #c3cad8 transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb { background: #c9cfdb; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb:hover { background-color: #a9b2c3; }
+*::-webkit-scrollbar-track { background: transparent; }
+[data-theme="dark"] * { scrollbar-color: #34425f transparent; }
+[data-theme="dark"] *::-webkit-scrollbar-thumb { background-color: #34425f; }
+
+/* ------------------------------------------------------------------ */
+/* Layout shell                                                        */
+/* ------------------------------------------------------------------ */
+html body #layout-wrapper,
+html body .main-content,
+html body .page-content { background: var(--ui-page); }
+
+html body .page-content {
+  padding-left: 26px;
+  padding-right: 26px;
+  animation: uiFadeUp .28s ease-out both;
+}
+@keyframes uiFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+html body .footer {
+  background: transparent;
+  color: var(--ui-muted);
+  border-top: 1px solid var(--ui-border);
+  font-size: 12px;
+}
+
+/* page headings / breadcrumbs */
+html body .main-content .page-title-box h4,
+html body .main-content .page-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ui-ink);
+  text-transform: none;
+}
+html body .main-content .breadcrumb-item,
+html body .main-content .breadcrumb-item a { color: var(--ui-muted); font-size: 12.5px; }
+html body .main-content .breadcrumb-item.active { color: var(--ui-primary); font-weight: 600; }
+
+/* ------------------------------------------------------------------ */
+/* Cards                                                               */
+/* ------------------------------------------------------------------ */
+html body .main-content .card {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-card);
+  box-shadow: var(--ui-shadow);
+  transition: box-shadow .2s ease, border-color .2s ease;
+}
+html body .main-content .card:hover { box-shadow: var(--ui-shadow-md); }
+html body .main-content .card-header {
+  background: var(--ui-card);
+  border-bottom: 1px solid var(--ui-border);
+  padding: 16px 22px;
+}
+/* card titles: app.min.css paints them as a 50px navy box. Turn them back into a
+   clean heading with a small navy accent bar. */
+html body .card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  color: var(--ui-ink) !important;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+html body .card-title::before {
+  content: "";
+  width: 4px;
+  height: 18px;
+  flex: 0 0 4px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #3b6cf0, #1f3370);
+}
+html body .main-content .card-header h4,
+html body .main-content .card-header h5 {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ui-ink);
+}
+html body .main-content .card-footer {
+  background: var(--ui-th-bg);
+  border-top: 1px solid var(--ui-border);
+}
+
+/* stat / mini widgets from the Skote template */
+html body .main-content .mini-stats-wid .avatar-title,
+html body .main-content .avatar-title.bg-primary {
+  background: var(--ui-primary-soft) !important;
+  color: var(--ui-primary) !important;
+  border-radius: 12px !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tables & DataTables                                                 */
+/* ------------------------------------------------------------------ */
+html body .main-content .table-responsive {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-card);
+}
+html body .main-content .table { color: var(--ui-text); }
+
+/* coloured column header, same in every module (main tables, DataTables, modal tables) */
+html body .main-content .table thead th,
+html body .main-content table.dataTable thead > tr > th,
+html body .main-content table.dataTable thead > tr > td,
+html body .modal .table thead th,
+html body .dataTables_wrapper .dataTables_scrollHead table thead th,
+html body .dataTables_wrapper .dataTables_scrollHead table thead td,
+html body table.dataTable thead > tr > th,
+html body table.dataTable thead > tr > td {
+  background: var(--ui-th-head) !important;
+  background-color: var(--ui-th-head-solid) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, .12) !important;
+  border-bottom: 0 !important;
+  font-size: 11px !important;
+  font-weight: 650 !important;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+html body table.dataTable thead .sorting:before,
+html body table.dataTable thead .sorting:after,
+html body table.dataTable thead .sorting_asc:before,
+html body table.dataTable thead .sorting_asc:after,
+html body table.dataTable thead .sorting_desc:before,
+html body table.dataTable thead .sorting_desc:after { color: rgba(255, 255, 255, .75) !important; opacity: 1 !important; }
+/* DataTables (scrollX) clones the header into the body as a zero-height sizing row.
+   Keep it invisible so it doesn't show as an empty coloured band. */
+html body .main-content .dataTables_wrapper .dataTables_scrollBody table thead > tr > th,
+html body .main-content .dataTables_wrapper .dataTables_scrollBody table thead > tr > td,
+html body .modal .dataTables_wrapper .dataTables_scrollBody table thead > tr > th,
+html body .modal .dataTables_wrapper .dataTables_scrollBody table thead > tr > td {
+  height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-top-width: 0 !important;
+  border-bottom-width: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  position: static !important;
+}
+html body .main-content .dataTables_wrapper .dataTables_scrollBody table thead .sorting:before,
+html body .main-content .dataTables_wrapper .dataTables_scrollBody table thead .sorting:after { display: none !important; }
+
+/* room for the sort arrows so they don't sit on top of the column name */
+html body .main-content table.dataTable thead > tr > th.sorting,
+html body .main-content table.dataTable thead > tr > th.sorting_asc,
+html body .main-content table.dataTable thead > tr > th.sorting_desc {
+  padding-right: 26px !important;
+}
+html body table.dataTable thead > tr > th:first-child,
+html body .main-content .table thead th:first-child { border-top-left-radius: 0; }
+
+/* the table frame gets rounded corners that match the header */
+html body .main-content .table-responsive { overflow: auto; }
+html body .main-content .table-responsive > .table,
+html body .main-content .table-responsive table.dataTable { margin-top: 0 !important; }
+
+/* zebra rows for easier scanning */
+html body .main-content .table tbody tr:nth-of-type(even) > *,
+html body .main-content table.dataTable tbody tr:nth-of-type(even) > * {
+  background-color: var(--ui-row-alt);
+}
+
+html body .main-content .table tbody td,
+html body .main-content table.dataTable tbody td {
+  font-size: 13px;
+  color: var(--ui-text);
+  border-color: var(--ui-border);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+html body .main-content .table tbody tr:hover > *,
+html body .main-content table.dataTable tbody tr:hover > * {
+  background: var(--ui-row-hover) !important;
+}
+html body table.dataTable.no-footer { border-bottom: 1px solid var(--ui-border); }
+html body table.dataTable { border-collapse: collapse !important; }
+
+/* DataTables controls */
+html body .dataTables_wrapper { color: var(--ui-muted); font-size: 12.5px; }
+html body .dataTables_wrapper .dataTables_length,
+html body .dataTables_wrapper .dataTables_filter { margin-bottom: 14px; }
+html body .dataTables_wrapper .dataTables_filter input,
+html body .dataTables_wrapper .dataTables_length select {
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 10px;
+  background: var(--ui-card);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-xs);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+html body .dataTables_wrapper .dataTables_filter input { min-width: 220px; }
+html body .dataTables_wrapper .dataTables_filter input:focus {
+  border-color: var(--ui-primary);
+  box-shadow: var(--ui-ring);
+}
+html body .dataTables_wrapper .dataTables_info { padding-top: 16px; color: var(--ui-muted); }
+html body .dataTables_wrapper .dataTables_paginate { padding-top: 12px; }
+html body .dataTables_wrapper .dataTables_paginate .paginate_button {
+  min-width: 34px;
+  margin: 0 2px;
+  padding: 6px 11px !important;
+  border: 1px solid var(--ui-border) !important;
+  border-radius: 8px !important;
+  background: var(--ui-card) !important;
+  color: var(--ui-text) !important;
+  font-weight: 600;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+  border-color: var(--ui-primary) !important;
+  background: var(--ui-primary-soft) !important;
+  color: var(--ui-primary) !important;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+  border-color: var(--ui-primary) !important;
+  background: var(--ui-primary) !important;
+  color: #fff !important;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
+  opacity: .45;
+  background: var(--ui-card) !important;
+  color: var(--ui-muted) !important;
+  border-color: var(--ui-border) !important;
+}
+
+/* Bootstrap pagination */
+html body .pagination .page-link {
+  border-radius: 8px !important;
+  margin: 0 2px;
+  border-color: var(--ui-border);
+  color: var(--ui-text);
+  background: var(--ui-card);
+}
+html body .pagination .page-item.active .page-link {
+  background: var(--ui-primary);
+  border-color: var(--ui-primary);
+  color: #fff;
+}
+
+/* ------------------------------------------------------------------ */
+/* Forms                                                               */
+/* ------------------------------------------------------------------ */
+html body .main-content label,
+html body .main-content .form-label,
+html body .modal label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+html body .main-content .form-control,
+html body .main-content .form-select,
+html body .modal .form-control,
+html body .modal .form-select {
+  min-height: 40px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 10px;
+  background-color: var(--ui-card);
+  color: var(--ui-ink);
+  font-size: 13.5px;
+  box-shadow: var(--ui-shadow-xs);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+html body .main-content .form-control:hover,
+html body .main-content .form-select:hover { border-color: #b5bfcf; }
+html body .main-content .form-control:focus,
+html body .main-content .form-select:focus,
+html body .modal .form-control:focus,
+html body .modal .form-select:focus {
+  border-color: var(--ui-primary);
+  box-shadow: var(--ui-ring);
+  background-color: var(--ui-card);
+}
+html body .main-content .form-control:disabled,
+html body .main-content .form-control[readonly] {
+  background-color: var(--ui-th-bg);
+  color: var(--ui-muted);
+}
+html body .main-content .input-group-text {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-th-bg);
+  color: var(--ui-muted);
+  border-radius: 10px;
+}
+html body .main-content .form-check-input:checked {
+  background-color: var(--ui-primary);
+  border-color: var(--ui-primary);
+}
+html body .main-content .form-check-input:focus { box-shadow: var(--ui-ring); }
+
+/* react-select */
+html body .main-content [class*="-control"][class*="css"] {
+  min-height: 40px;
+  border-radius: 10px;
+  border-color: var(--ui-border-strong);
+}
+
+/* react-datepicker */
+html body .react-datepicker {
+  font-family: var(--ui-font);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow-md);
+  overflow: hidden;
+}
+html body .react-datepicker__header { background: var(--ui-th-bg); border-bottom-color: var(--ui-border); }
+html body .react-datepicker__day--selected,
+html body .react-datepicker__day--keyboard-selected { background: var(--ui-primary); color: #fff; border-radius: 6px; }
+
+/* ------------------------------------------------------------------ */
+/* Buttons                                                             */
+/* ------------------------------------------------------------------ */
+html body .btn {
+  font-family: var(--ui-font);
+  border-radius: 10px;
+  font-weight: 600;
+  letter-spacing: .005em;
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+html body .btn:active:not(:disabled) { transform: translateY(1px); }
+html body .btn:focus-visible { box-shadow: var(--ui-ring); outline: none; }
+
+html body .btn-primary {
+  background: var(--ui-primary);
+  border-color: var(--ui-primary);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .08), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+html body .btn-primary:hover,
+html body .btn-primary:focus {
+  background: var(--ui-primary-600);
+  border-color: var(--ui-primary-600);
+  color: #fff;
+  box-shadow: 0 6px 14px -4px rgba(47, 91, 211, .45);
+}
+html body .btn-success { background: var(--ui-accent); border-color: var(--ui-accent); }
+html body .btn-success:hover { background: #0c8a6b; border-color: #0c8a6b; }
+html body .btn-danger { background: var(--ui-danger); border-color: var(--ui-danger); }
+html body .btn-light,
+html body .btn-secondary,
+html body .btn-outline-secondary {
+  background: var(--ui-card);
+  border-color: var(--ui-border-strong);
+  color: var(--ui-text);
+  box-shadow: var(--ui-shadow-xs);
+}
+html body .btn-light:hover,
+html body .btn-secondary:hover,
+html body .btn-outline-secondary:hover {
+  background: var(--ui-th-bg);
+  border-color: #b5bfcf;
+  color: var(--ui-ink);
+}
+html body .btn-outline-primary { border-color: var(--ui-primary); color: var(--ui-primary); }
+html body .btn-outline-primary:hover { background: var(--ui-primary); color: #fff; }
+html body .btn-sm { border-radius: 8px; }
+
+/* ------------------------------------------------------------------ */
+/* Badges & alerts                                                     */
+/* ------------------------------------------------------------------ */
+html body .badge {
+  border-radius: 999px;
+  padding: .38em .75em;
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+html body .badge.bg-success, html body .badge.badge-soft-success { background: var(--ui-accent-soft) !important; color: #067a5c !important; }
+html body .badge.bg-danger:not(.rounded-pill), html body .badge.badge-soft-danger { background: #fdecec !important; color: #c0262c !important; }
+html body .badge.bg-warning, html body .badge.badge-soft-warning { background: #fff5e0 !important; color: #b45309 !important; }
+html body .badge.bg-primary, html body .badge.badge-soft-primary { background: var(--ui-primary-soft) !important; color: var(--ui-primary) !important; }
+html body .badge.bg-info { background: #e6f4fb !important; color: #0b6e99 !important; }
+[data-theme="dark"] .badge.bg-success { background: #10302a !important; color: #4fd6a0 !important; }
+[data-theme="dark"] .badge.bg-warning { background: #3a2a0c !important; color: #fbbf24 !important; }
+[data-theme="dark"] .badge.bg-primary { color: #a9c2ff !important; }
+
+html body .alert {
+  border-radius: var(--ui-radius);
+  border-width: 1px;
+  font-size: 13px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Modals, dropdowns, toasts                                           */
+/* ------------------------------------------------------------------ */
+html body .modal-backdrop.show { opacity: .45; backdrop-filter: blur(2px); }
+html body .modal-content {
+  border: 1px solid var(--ui-border);
+  border-radius: 18px;
+  background: var(--ui-card);
+  box-shadow: var(--ui-shadow-lg);
+  overflow: hidden;
+}
+html body .modal-header {
+  border-bottom: 1px solid var(--ui-border);
+  padding: 18px 24px;
+}
+html body .modal-title { font-size: 16px; font-weight: 700; color: var(--ui-ink); }
+html body .modal-body { padding: 22px 24px; }
+html body .modal-footer {
+  background: var(--ui-th-bg);
+  border-top: 1px solid var(--ui-border);
+  padding: 14px 24px;
+  gap: 8px;
+}
+html body .modal.show .modal-dialog { animation: uiPop .2s ease-out; }
+@keyframes uiPop {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+html body .dropdown-menu {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow-md);
+  padding: 6px;
+  font-size: 13px;
+}
+html body .dropdown-item { border-radius: 8px; padding: 9px 12px; }
+html body .dropdown-item:hover { background: var(--ui-primary-soft); color: var(--ui-primary); }
+
+html body .Toastify__toast {
+  font-family: var(--ui-font);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow-md);
+  font-size: 13.5px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Nav tabs / pills                                                    */
+/* ------------------------------------------------------------------ */
+html body .main-content .nav-tabs { border-bottom: 1px solid var(--ui-border); gap: 4px; }
+html body .main-content .nav-tabs .nav-link {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ui-muted);
+  font-weight: 600;
+  padding: 10px 14px;
+}
+html body .main-content .nav-tabs .nav-link:hover { color: var(--ui-ink); }
+html body .main-content .nav-tabs .nav-link.active {
+  background: transparent;
+  color: var(--ui-primary);
+  border-bottom-color: var(--ui-primary);
+}
+html body .main-content .nav-pills .nav-link { border-radius: 10px; font-weight: 600; }
+html body .main-content .nav-pills .nav-link.active { background: var(--ui-primary); }
+
+/* ------------------------------------------------------------------ */
+/* Login / logout screens                                              */
+/* ------------------------------------------------------------------ */
+html body .rm-auth-page { background: var(--ui-page); }
+html body .rm-auth-page .rm-auth-visual {
+  background:
+    radial-gradient(900px 500px at 10% 0%, rgba(59, 108, 240, .45), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, rgba(16, 163, 127, .28), transparent 60%),
+    linear-gradient(150deg, #0a1733 0%, #0f2452 55%, #12306a 100%);
+}
+html body .rm-auth-page .rm-auth-card {
+  border: 1px solid var(--ui-border);
+  border-radius: 22px;
+  box-shadow: 0 30px 60px -20px rgba(16, 24, 40, .18), 0 0 0 1px rgba(16, 24, 40, .02);
+  animation: uiFadeUp .35s ease-out both;
+}
+html body .rm-auth-page .rm-auth-card h1 { color: var(--ui-ink); font-weight: 750; }
+html body .rm-auth-page .rm-auth-card .form-control,
+html body .rm-auth-page .rm-auth-card .form-select {
+  border-radius: 12px;
+  border-color: var(--ui-border-strong);
+}
+html body .rm-auth-page .rm-auth-card .form-control:focus,
+html body .rm-auth-page .rm-auth-card .form-select:focus {
+  border-color: var(--ui-primary);
+  box-shadow: var(--ui-ring);
+}
+html body .rm-auth-page .rm-auth-card .btn-primary {
+  border-radius: 12px;
+  background: linear-gradient(100deg, var(--ui-primary-700), var(--ui-primary));
+  font-weight: 650;
+}
+html body .rm-auth-page .rm-auth-card .btn-primary:hover {
+  background: linear-gradient(100deg, #17307a, var(--ui-primary-600));
+  box-shadow: 0 10px 20px -6px rgba(47, 91, 211, .5);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+@media (max-width: 991px) {
+  html body .page-content { padding-left: 14px; padding-right: 14px; }
+  html body .dataTables_wrapper .dataTables_filter input { min-width: 0; width: 100%; }
+  html body .dataTables_wrapper .dataTables_filter,
+  html body .dataTables_wrapper .dataTables_length { text-align: left; float: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

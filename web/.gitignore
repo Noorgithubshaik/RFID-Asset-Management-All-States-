@@ -1,0 +1,29 @@
+# dependencies (restored with `npm install`)
+node_modules/
+
+# build output (made with `npm run build`)
+dist/
+build.log
+
+# local backups and archives
+backup_*/
+src_old/
+src_new_backup/
+*.zip
+
+# theme demo file with a Mapbox access token (not used by the app;
+# GitHub push protection blocks it). Kept on disk, not in the repository.
+src/assets/js/pages/leaflet-map.init.js
+
+# editor / OS files
+nbproject/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# logs and local environment
+npm-debug.log*
+yarn-error.log*
+.env
+.env.*
