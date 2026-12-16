@@ -13,6 +13,12 @@ import axios from "axios";
 
 let active = 0;
 const listeners = new Set();
+// corner badge: only for loads still running after this long
+const BADGE_DELAY = 800;
+// after a page has opened (its loading box closed), its first data loads run quietly
+// for this long, so the user does not see a second loader straight after the first
+const QUIET_AFTER_PAGE = 1500;
+let quietUntil = 0;
 const notify = () => listeners.forEach((fn) => fn(active));
 
 export const progressStart = () => { active += 1; notify(); };
@@ -135,11 +141,13 @@ export function ProgressBar({ busy }) {
     return () => clearTimeout(timer);
   }, [busy]);
 
-  // wait a moment before showing, so very fast loads don't flash the box
+  // wait before showing, so normal (fast) loads never show the badge at all;
+  // right after a page has opened, wait until the quiet time is over
   const [delayed, setDelayed] = useState(false);
   useEffect(() => {
     if (!visible) { setDelayed(false); return undefined; }
-    const t = setTimeout(() => setDelayed(true), 200);
+    const wait = documentBusy ? 200 : Math.max(BADGE_DELAY, quietUntil - Date.now());
+    const t = setTimeout(() => setDelayed(true), wait);
     return () => clearTimeout(t);
   }, [visible]);
 
@@ -249,7 +257,6 @@ export function LoaderOverlay({ slow = false }) {
 
 export default function GlobalProgress() {
   const [count, setCount] = useState(active);
-  const [routeBusy, setRouteBusy] = useState(false);
   const location = useLocation();
 
   const [, setFallback] = useState(0);
@@ -260,11 +267,11 @@ export default function GlobalProgress() {
     return () => listeners.delete(onChange);
   }, []);
 
-  // brief bar on every route change, so navigation always gives feedback
+  // a new page: its first data loads are quiet (no badge on top of the page opening).
+  // (There used to be a fixed 0.4 s "busy" on every route change; it showed the
+  // badge on every page even when nothing was loading, so it was removed.)
   useEffect(() => {
-    setRouteBusy(true);
-    const t = setTimeout(() => setRouteBusy(false), 400);
-    return () => clearTimeout(t);
+    quietUntil = Date.now() + QUIET_AFTER_PAGE;
   }, [location.pathname]);
 
   // no loader on the sign-in / sign-out screens
@@ -274,7 +281,7 @@ export default function GlobalProgress() {
   // while the page placeholder is on screen it draws the loader itself,
   // so the global one stays hidden (no two boxes on top of each other)
   if (fallbackShown > 0) return null;
-  return <ProgressBar busy={count > 0 || routeBusy} />;
+  return <ProgressBar busy={count > 0} />;
 }
 
 let fallbackShown = 0;
@@ -290,6 +297,8 @@ export function PageLoadingFallback() {
     return () => {
       clearTimeout(t);
       fallbackShown -= 1;
+      // the page is on screen now: its first data loads run without the corner badge
+      quietUntil = Date.now() + QUIET_AFTER_PAGE;
       notify();
     };
   }, []);
