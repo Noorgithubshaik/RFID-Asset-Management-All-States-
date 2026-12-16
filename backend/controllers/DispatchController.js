@@ -22,6 +22,11 @@
 //   POST /dispatchRoutes/dispatch/:id        (Dispatch edit)   truck leaves
 //   POST /dispatchRoutes/receive/:id         (Dispatch edit)   { all: true } or { codes: [...] }, finish: true closes it
 //   POST /dispatchRoutes/cancel/:id          (Dispatch delete) only while Created
+//   POST /dispatchRoutes/acknowledge/:id     (Dispatch edit)   truck sheet acknowledgement: moisture / FAQ readings, once per dispatch
+//   GET  /dispatchRoutes/cmrSummary?season=&leg=   delivered totals per starting location (Milling CMR view)
+// The list also takes Ack ("Pending" | "Acknowledged"), AckDue, FromDate, ToDate (YYYY-MM-DD).
+// Delivery details (way bill, driver licence, grade, bag type, broken %, last consignment, fine rice, net weight)
+// and the acknowledgement columns come from: node scripts/add-dispatch-details.mjs
 //
 // tagsdata dates are IST clock time (NOW()), tagsassignedhistory dates UTC (UTC_TIMESTAMP()),
 // the same as the rest of the app.
@@ -33,6 +38,7 @@ import { stageCase, locationCase, STAGE_LABELS } from "../config/tagStage.js";
 import { partyNames, nameOf, decorateTags, dtParams, PARTY_LABELS, PARTY_TABLE } from "./TagTrackingController.js";
 
 const num = (v) => Number(v) || 0;
+const numOrNull = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
 const CLOCK = "%Y-%m-%d %H:%i:%s";
 const clock = (col) => `DATE_FORMAT(${col}, '${CLOCK}')`;
 const stateNow = () => currentState() || DEFAULT_STATE;
@@ -55,9 +61,17 @@ const MAX_TAGS = 5000;
 
 const tablesReady = async () => {
     const rows = await q("SELECT COUNT(*) n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('dispatches', 'dispatch_tags', 'doc_counters')");
-    return num(rows[0]?.n) === 3;
+    if (num(rows[0]?.n) !== 3) return false;
+    // the delivery / acknowledgement columns (node scripts/add-dispatch-details.mjs)
+    const cols = await q("SELECT COUNT(*) n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dispatches' AND COLUMN_NAME IN ('WayBillNo', 'AckStatus')");
+    return num(cols[0]?.n) === 2;
 };
-const notReady = (res) => res.status(503).json({ success: false, message: "The dispatch tables are missing. Run: node scripts/add-dispatch-tables.mjs" });
+const notReady = (res) => res.status(503).json({ success: false, message: "The dispatch tables are missing or old. Run: node scripts/add-dispatch-tables.mjs and then node scripts/add-dispatch-details.mjs" });
+
+// Fair Average Quality limits used to flag a truck acknowledgement (a flag only, nothing is blocked).
+// Adjust to the department's current FAQ specification.
+export const FAQ_LIMITS = { moisture: 14, brokenPercent: 25, foreignMatter: 1, damaged: 5 };
+const ACK_STATUSES = ["Pending", "Acknowledged"];
 
 // next running number for (state, docType, period), safe for two users at once
 const nextNo = async (t, docType, period) => {
@@ -84,7 +98,8 @@ const seasonOk = async (season) => {
 };
 
 const getDispatchRow = async (id, t) => {
-    const [row] = await q(`SELECT *, ${clock("CreatedOn")} CreatedOnS, ${clock("DispatchedOn")} DispatchedOnS, ${clock("ReceivedOn")} ReceivedOnS, ${clock("CancelledOn")} CancelledOnS
+    const [row] = await q(`SELECT *, ${clock("CreatedOn")} CreatedOnS, ${clock("DispatchedOn")} DispatchedOnS, ${clock("ReceivedOn")} ReceivedOnS, ${clock("CancelledOn")} CancelledOnS,
+        DATE_FORMAT(WayBillDate, '%Y-%m-%d') WayBillDateS, ${clock("AckOn")} AckOnS
         FROM dispatches WHERE DispatchID = :id AND ${stateSql()} LIMIT 1${t ? " FOR UPDATE" : ""}`, { id }, t);
     return row || null;
 };
@@ -108,6 +123,7 @@ export const getDispatchOptions = async (req, res) => {
             success: true, ready: await tablesReady(),
             legs: Object.values(LEGS).map((l) => ({ ...l, fromLabel: PARTY_LABELS[l.from], toLabel: PARTY_LABELS[l.to] })),
             seasons, current: seasons.find((s) => s.IsCurrent === "1")?.SeasonCode || null,
+            faqLimits: FAQ_LIMITS,
         });
     } catch (error) {
         console.error("getDispatchOptions error:", error);
@@ -144,7 +160,8 @@ export const getDispatchSummary = async (req, res) => {
             q(`SELECT Leg l, Status s, COUNT(*) n FROM dispatches WHERE ${where} GROUP BY Leg, Status`, { season }),
             q(`SELECT COALESCE(SUM(TagsLoaded), 0) loaded, COALESCE(SUM(TagsReceived), 0) received,
                       COALESCE(SUM(CASE WHEN Status = 'In Transit' THEN TagsLoaded - TagsReceived ELSE 0 END), 0) onRoad,
-                      COALESCE(SUM(CASE WHEN Status = 'Received Short' THEN TagsLoaded - TagsReceived ELSE 0 END), 0) missing
+                      COALESCE(SUM(CASE WHEN Status = 'Received Short' THEN TagsLoaded - TagsReceived ELSE 0 END), 0) missing,
+                      COALESCE(SUM(AckStatus = 'Pending' AND Status IN ('In Transit', 'Received', 'Received Short')), 0) ackDue
                FROM dispatches WHERE ${where}`, { season }),
         ]);
         const status = Object.fromEntries(byStatus.map((r) => [r.s, { count: num(r.n), bags: num(r.bags) }]));
@@ -156,6 +173,7 @@ export const getDispatchSummary = async (req, res) => {
                 return { leg: l.key, label: l.label, total: rows.reduce((a, r) => a + num(r.n), 0), open: rows.filter((r) => OPEN.includes(r.s)).reduce((a, r) => a + num(r.n), 0) };
             }),
             tags: { loaded: num(tags.loaded), received: num(tags.received), onRoad: num(tags.onRoad), missing: num(tags.missing) },
+            ackDue: num(tags.ackDue),
         });
     } catch (error) {
         console.error("getDispatchSummary error:", error);
@@ -175,10 +193,17 @@ export const listDispatches = async (req, res) => {
         const params = {};
         if (LEGS[b.Leg]) { where.push("Leg = :leg"); params.leg = b.Leg; }
         if (b.Status === "open") where.push("Status IN ('Created', 'In Transit')");
+        else if (b.Status === "sent") where.push("Status IN ('In Transit', 'Received', 'Received Short')");
         else if (STATUSES.includes(b.Status)) { where.push("Status = :status"); params.status = b.Status; }
         if (b.Season) { where.push("Season = :season"); params.season = clip(b.Season, 20); }
+        if (ACK_STATUSES.includes(b.Ack)) { where.push("AckStatus = :ack"); params.ack = b.Ack; }
+        // trucks that are waiting for the destination to acknowledge them
+        if (b.AckDue === true || b.AckDue === "1") where.push("AckStatus = 'Pending' AND Status IN ('In Transit', 'Received', 'Received Short')");
+        const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
+        if (day(b.FromDate)) { where.push("DATE(COALESCE(DispatchedOn, CreatedOn)) >= :fromDate"); params.fromDate = day(b.FromDate); }
+        if (day(b.ToDate)) { where.push("DATE(COALESCE(DispatchedOn, CreatedOn)) <= :toDate"); params.toDate = day(b.ToDate); }
         if (search) {
-            where.push("(DispatchNo LIKE :s OR UanNo LIKE :s OR VehicleNo LIKE :s OR FromCode LIKE :s OR ToCode LIKE :s OR DriverName LIKE :s)");
+            where.push("(DispatchNo LIKE :s OR UanNo LIKE :s OR VehicleNo LIKE :s OR FromCode LIKE :s OR ToCode LIKE :s OR DriverName LIKE :s OR WayBillNo LIKE :s)");
             params.s = `%${search}%`;
         }
         const sortCol = LIST_SORT[b.SortBy] || "DispatchID";
@@ -187,7 +212,8 @@ export const listDispatches = async (req, res) => {
             q(`SELECT COUNT(*) n FROM dispatches WHERE ${stateSql()}`),
             q(`SELECT COUNT(*) n FROM dispatches WHERE ${where.join(" AND ")}`, params),
             q(`SELECT DispatchID, DispatchNo, UanNo, Leg, Season, FromPartyType, FromCode, ToPartyType, ToCode, VehicleNo, ExpectedBags,
-                      TagsLoaded, TagsReceived, Status, ${clock("CreatedOn")} CreatedOn, ${clock("DispatchedOn")} DispatchedOn, ${clock("ReceivedOn")} ReceivedOn
+                      TagsLoaded, TagsReceived, Status, DriverName, DriverMobile, DriverLicenseNo, WayBillNo, DATE_FORMAT(WayBillDate, '%Y-%m-%d') WayBillDate,
+                      QuantityQuintals, NetWeightMT, AckStatus, AckMoisture, AckFaqOk, ${clock("AckOn")} AckOn, ${clock("CreatedOn")} CreatedOn, ${clock("DispatchedOn")} DispatchedOn, ${clock("ReceivedOn")} ReceivedOn
                FROM dispatches WHERE ${where.join(" AND ")} ORDER BY ${sortCol} ${dir}, DispatchID DESC LIMIT ${length} OFFSET ${start}`, params),
         ]);
         const names = await partyNames(rows.flatMap((r) => [{ party: r.FromPartyType, code: r.FromCode }, { party: r.ToPartyType, code: r.ToCode }]));
@@ -245,6 +271,14 @@ export const getDispatch = async (req, res) => {
                 tagsLoaded: num(d.TagsLoaded), tagsReceived: num(d.TagsReceived), status: d.Status, remarks: d.Remarks,
                 createdOn: d.CreatedOnS, createdBy: d.CreatedBy, dispatchedOn: d.DispatchedOnS, dispatchedBy: d.DispatchedBy,
                 receivedOn: d.ReceivedOnS, receivedBy: d.ReceivedBy, cancelledOn: d.CancelledOnS, cancelledBy: d.CancelledBy,
+                licenceNo: d.DriverLicenseNo, wayBillNo: d.WayBillNo, wayBillDate: d.WayBillDateS, gradeCode: d.GradeCode, bagType: d.BagType,
+                brokenPercent: numOrNull(d.BrokenPercent), lastConsignment: d.IsLastConsignment === "1", fineRice: d.IsFineRice === "1",
+                netWeightMT: numOrNull(d.NetWeightMT),
+                ack: {
+                    status: d.AckStatus, on: d.AckOnS, by: d.AckBy, moisture: numOrNull(d.AckMoisture), brokenPercent: numOrNull(d.AckBrokenPercent),
+                    foreignMatter: numOrNull(d.AckForeignMatter), damaged: numOrNull(d.AckDamaged), netWeightMT: numOrNull(d.AckNetWeightMT),
+                    faqOk: d.AckFaqOk === null ? null : d.AckFaqOk === "1", remarks: d.AckRemarks,
+                },
             },
             tags: tagRows.map((t) => {
                 const n = nowMap.get(t.InternalID1);
@@ -294,13 +328,42 @@ const readHeader = async (body) => {
     }
     const mobile = clip(b.DriverMobile, 20);
     if (mobile && !/^[0-9+ -]{6,20}$/.test(mobile)) errors.push("Driver mobile is not valid.");
+    const licence = clip(b.DriverLicenseNo, 30).toUpperCase();
+    if (licence && !/^[A-Z0-9 /-]{5,30}$/.test(licence)) errors.push("Driver licence number is not valid.");
+    const wayBillNo = clip(b.WayBillNo, 30).toUpperCase();
+    if (wayBillNo && !/^[A-Z0-9 /-]{1,30}$/.test(wayBillNo)) errors.push("Way bill number may only have letters, digits, spaces, / and -.");
+    let wayBillDate = null;
+    if (b.WayBillDate) {
+        wayBillDate = String(b.WayBillDate).slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(wayBillDate) || Number.isNaN(Date.parse(wayBillDate))) errors.push("Way bill date is not valid.");
+    }
+    if (wayBillNo && !wayBillDate) errors.push("Enter the way bill date with the way bill number.");
+    const optNum = (v, label, max, scale) => {
+        if (v === "" || v === null || v === undefined) return null;
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0 || n > max) { errors.push(`${label} is not valid.`); return null; }
+        return Number(n.toFixed(scale));
+    };
+    const brokenPercent = optNum(b.BrokenPercent, "Broken percentage", 100, 2);
+    const netWeightMT = optNum(b.NetWeightMT, "Net weight (MT)", 9999999, 3);
     if (errors.length) return { errors };
     return {
         values: {
             leg: leg.key, season, from, to, fromType: leg.from, toType: leg.to, vehicle, bags, quintals,
             driver: clip(b.DriverName, 100) || null, mobile: mobile || null, commodity: clip(b.Commodity, 50) || null, remarks: clip(b.Remarks, 300) || null,
+            licence: licence || null, wayBillNo: wayBillNo || null, wayBillDate, gradeCode: clip(b.GradeCode, 40) || null,
+            bagType: clip(b.BagType, 20) || null, brokenPercent, netWeightMT,
+            lastConsignment: b.IsLastConsignment === true || b.IsLastConsignment === "1" ? "1" : "0",
+            fineRice: b.IsFineRice === true || b.IsFineRice === "1" ? "1" : "0",
         },
     };
+};
+
+// a way bill number is used once per state (cancelled dispatches free it)
+const wayBillTaken = async (no, exceptId = 0) => {
+    if (!no) return null;
+    const [row] = await q(`SELECT DispatchNo FROM dispatches WHERE ${stateSql()} AND WayBillNo = :no AND Status <> 'Cancelled' AND DispatchID <> :exceptId LIMIT 1`, { no, exceptId });
+    return row?.DispatchNo || null;
 };
 
 export const createDispatch = async (req, res) => {
@@ -309,6 +372,8 @@ export const createDispatch = async (req, res) => {
     if (!(await tablesReady())) return notReady(res);
     const { values: v, errors } = await readHeader(req.body);
     if (errors) return res.status(400).json({ success: false, message: errors.join(" "), errors });
+    const taken = await wayBillTaken(v.wayBillNo);
+    if (taken) return res.status(409).json({ success: false, message: `Way bill ${v.wayBillNo} is already used on ${taken}.` });
     const t = await db.transaction();
     try {
         const state = stateNow();
@@ -321,8 +386,10 @@ export const createDispatch = async (req, res) => {
         const uan = `UAN${state}${yy}${String(u).padStart(6, "0")}`;
         await run(
             `INSERT INTO dispatches (DispatchNo, UanNo, Leg, Season, FromPartyType, FromCode, ToPartyType, ToCode, VehicleNo, DriverName, DriverMobile,
-                                     Commodity, ExpectedBags, QuantityQuintals, Status, Remarks, CreatedOn, CreatedBy, TenantState)
-             VALUES (:no, :uan, :leg, :season, :fromType, :from, :toType, :to, :vehicle, :driver, :mobile, :commodity, :bags, :quintals, 'Created', :remarks, NOW(), :by, :state)`,
+                                     Commodity, ExpectedBags, QuantityQuintals, Status, Remarks, CreatedOn, CreatedBy, TenantState,
+                                     DriverLicenseNo, WayBillNo, WayBillDate, GradeCode, BagType, BrokenPercent, IsLastConsignment, IsFineRice, NetWeightMT)
+             VALUES (:no, :uan, :leg, :season, :fromType, :from, :toType, :to, :vehicle, :driver, :mobile, :commodity, :bags, :quintals, 'Created', :remarks, NOW(), :by, :state,
+                     :licence, :wayBillNo, :wayBillDate, :gradeCode, :bagType, :brokenPercent, :lastConsignment, :fineRice, :netWeightMT)`,
             { ...v, no, uan, by: user.un, state }, t);
         const [created] = await q("SELECT DispatchID FROM dispatches WHERE TenantState = :state AND DispatchNo = :no", { state, no }, t);
         await t.commit();
@@ -347,9 +414,13 @@ export const updateDispatch = async (req, res) => {
     if (num(d.TagsLoaded) > 0 && v.from !== d.FromCode) {
         return res.status(409).json({ success: false, message: "Remove the loaded tags before changing where the truck starts." });
     }
+    const taken = await wayBillTaken(v.wayBillNo, id);
+    if (taken) return res.status(409).json({ success: false, message: `Way bill ${v.wayBillNo} is already used on ${taken}.` });
     await run(
         `UPDATE dispatches SET Season = :season, FromCode = :from, ToCode = :to, VehicleNo = :vehicle, DriverName = :driver, DriverMobile = :mobile,
-                Commodity = :commodity, ExpectedBags = :bags, QuantityQuintals = :quintals, Remarks = :remarks
+                Commodity = :commodity, ExpectedBags = :bags, QuantityQuintals = :quintals, Remarks = :remarks,
+                DriverLicenseNo = :licence, WayBillNo = :wayBillNo, WayBillDate = :wayBillDate, GradeCode = :gradeCode, BagType = :bagType,
+                BrokenPercent = :brokenPercent, IsLastConsignment = :lastConsignment, IsFineRice = :fineRice, NetWeightMT = :netWeightMT
          WHERE DispatchID = :id AND ${stateSql()}`, { ...v, id });
     return res.json({ success: true, message: `Dispatch ${d.DispatchNo} updated` });
 };
@@ -607,5 +678,115 @@ export const cancelDispatch = async (req, res) => {
         await t.rollback().catch(() => {});
         console.error("cancelDispatch error:", error);
         return res.status(500).json({ success: false, message: "Unable to cancel the dispatch" });
+    }
+};
+
+/* -------------------------------------------------------- truck sheet acknowledgement */
+
+// Done by the destination once the truck has arrived (or is on the way and the load is verified).
+// body: Verified (must be true), Moisture (required), BrokenPercent, ForeignMatter, Damaged, NetWeightMT, Remarks
+// A reading outside the FAQ limits is flagged and needs a remark. Nothing is blocked by the limits.
+export const acknowledgeDispatch = async (req, res) => {
+    const user = await requireOffice(req, res, "Dispatch", "edit");
+    if (!user) return;
+    if (!(await tablesReady())) return notReady(res);
+    const id = idParam(req);
+    const b = req.body || {};
+    const errors = [];
+    if (b.Verified !== true) errors.push("Tick the verification statement to acknowledge the truck.");
+    const reading = (v, label, required) => {
+        if (v === "" || v === null || v === undefined) {
+            if (required) errors.push(`${label} is required.`);
+            return null;
+        }
+        const n = Number(v);
+        if (!Number.isFinite(n) || n < 0 || n > 100) { errors.push(`${label} must be between 0 and 100.`); return null; }
+        return Number(n.toFixed(2));
+    };
+    const moisture = reading(b.Moisture, "Moisture %", true);
+    const brokenPercent = reading(b.BrokenPercent, "Broken %", false);
+    const foreignMatter = reading(b.ForeignMatter, "Foreign matter %", false);
+    const damaged = reading(b.Damaged, "Damaged / discoloured %", false);
+    let netWeightMT = null;
+    if (b.NetWeightMT !== "" && b.NetWeightMT !== null && b.NetWeightMT !== undefined) {
+        netWeightMT = Number(b.NetWeightMT);
+        if (!Number.isFinite(netWeightMT) || netWeightMT < 0 || netWeightMT > 9999999) errors.push("Net weight (MT) is not valid.");
+        else netWeightMT = Number(netWeightMT.toFixed(3));
+    }
+    const remarks = clip(b.Remarks, 300);
+    const over = [];
+    if (moisture !== null && moisture > FAQ_LIMITS.moisture) over.push(`moisture ${moisture}% (limit ${FAQ_LIMITS.moisture}%)`);
+    if (brokenPercent !== null && brokenPercent > FAQ_LIMITS.brokenPercent) over.push(`broken ${brokenPercent}% (limit ${FAQ_LIMITS.brokenPercent}%)`);
+    if (foreignMatter !== null && foreignMatter > FAQ_LIMITS.foreignMatter) over.push(`foreign matter ${foreignMatter}% (limit ${FAQ_LIMITS.foreignMatter}%)`);
+    if (damaged !== null && damaged > FAQ_LIMITS.damaged) over.push(`damaged / discoloured ${damaged}% (limit ${FAQ_LIMITS.damaged}%)`);
+    if (over.length && !remarks) errors.push(`Outside the FAQ limits: ${over.join(", ")}. Enter a remark to acknowledge.`);
+    if (errors.length) return res.status(400).json({ success: false, message: errors.join(" "), errors });
+
+    const t = await db.transaction();
+    try {
+        const d = id && (await getDispatchRow(id, t));
+        if (!d) { await t.rollback(); return res.status(404).json({ success: false, message: "Dispatch not found" }); }
+        if (!["In Transit", "Received", "Received Short"].includes(d.Status)) {
+            await t.rollback();
+            return res.status(409).json({ success: false, message: `A dispatch that is ${d.Status} cannot be acknowledged.` });
+        }
+        if (d.AckStatus === "Acknowledged") {
+            await t.rollback();
+            return res.status(409).json({ success: false, message: `${d.DispatchNo} was already acknowledged by ${d.AckBy || "–"}.` });
+        }
+        await run(
+            `UPDATE dispatches SET AckStatus = 'Acknowledged', AckOn = NOW(), AckBy = :by, AckMoisture = :moisture, AckBrokenPercent = :brokenPercent,
+                    AckForeignMatter = :foreignMatter, AckDamaged = :damaged, AckNetWeightMT = :netWeightMT, AckFaqOk = :faqOk, AckRemarks = :remarks
+             WHERE DispatchID = :id AND AckStatus = 'Pending' AND ${stateSql()}`,
+            { by: user.un, moisture, brokenPercent, foreignMatter, damaged, netWeightMT, faqOk: over.length ? "0" : "1", remarks: remarks || null, id }, t);
+        await t.commit();
+        return res.json({
+            success: true,
+            message: `${d.DispatchNo} acknowledged${over.length ? " (outside FAQ limits, flagged)" : ""}`,
+            warning: over.length ? `Outside FAQ limits: ${over.join(", ")}.` : "",
+        });
+    } catch (error) {
+        await t.rollback().catch(() => {});
+        console.error("acknowledgeDispatch error:", error);
+        return res.status(500).json({ success: false, message: "Unable to acknowledge the truck" });
+    }
+};
+
+/* -------------------------------------------------------- CMR view (per season, per rice mill) */
+
+// GET /dispatchRoutes/cmrSummary?season=&leg=RM_GD   one row per starting location with the delivered totals
+export const getCmrSummary = async (req, res) => {
+    try {
+        if (!(await tablesReady())) return notReady(res);
+        const leg = LEGS[req.query.leg] ? req.query.leg : "RM_GD";
+        const season = clip(req.query.season, 20);
+        const params = { leg, season };
+        const rows = await q(
+            `SELECT FromPartyType, FromCode, COUNT(*) trucks, COALESCE(SUM(ExpectedBags), 0) bags, COALESCE(SUM(QuantityQuintals), 0) quintals,
+                    COALESCE(SUM(NetWeightMT), 0) netMT, COALESCE(SUM(TagsLoaded), 0) tagsLoaded, COALESCE(SUM(TagsReceived), 0) tagsReceived,
+                    COALESCE(SUM(Status = 'Created'), 0) beingLoaded, COALESCE(SUM(Status = 'In Transit'), 0) inTransit,
+                    COALESCE(SUM(Status IN ('Received', 'Received Short')), 0) delivered,
+                    COALESCE(SUM(AckStatus = 'Pending' AND Status IN ('In Transit', 'Received', 'Received Short')), 0) ackDue,
+                    COALESCE(SUM(AckStatus = 'Acknowledged'), 0) acknowledged, COALESCE(SUM(AckFaqOk = '0'), 0) faqFlagged,
+                    COALESCE(SUM(IsLastConsignment = '1'), 0) lastConsignments
+             FROM dispatches WHERE ${stateSql()} AND Leg = :leg AND Status <> 'Cancelled'${season ? " AND Season = :season" : ""}
+             GROUP BY FromPartyType, FromCode ORDER BY FromCode`, params);
+        const names = await partyNames(rows.map((r) => ({ party: r.FromPartyType, code: r.FromCode })));
+        const data = rows.map((r) => ({
+            code: r.FromCode, name: nameOf(names, r.FromPartyType, r.FromCode),
+            trucks: num(r.trucks), bags: num(r.bags), quintals: num(r.quintals), netMT: num(r.netMT),
+            tagsLoaded: num(r.tagsLoaded), tagsReceived: num(r.tagsReceived), beingLoaded: num(r.beingLoaded), inTransit: num(r.inTransit),
+            delivered: num(r.delivered), ackDue: num(r.ackDue), acknowledged: num(r.acknowledged), faqFlagged: num(r.faqFlagged),
+            lastConsignments: num(r.lastConsignments),
+        }));
+        const sum = (k) => data.reduce((a, r) => a + r[k], 0);
+        return res.json({
+            success: true, leg, legLabel: LEGS[leg].label, season,
+            totals: { locations: data.length, trucks: sum("trucks"), bags: sum("bags"), quintals: sum("quintals"), netMT: sum("netMT"), ackDue: sum("ackDue"), faqFlagged: sum("faqFlagged") },
+            data,
+        });
+    } catch (error) {
+        console.error("getCmrSummary error:", error);
+        return res.status(500).json({ success: false, message: "Unable to load the CMR summary" });
     }
 };

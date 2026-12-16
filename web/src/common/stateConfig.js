@@ -79,6 +79,83 @@ export const ALL_STATES = STATES;
 const KEY = "SELECTED_STATE";
 const EVENT = "rfid-state-changed";
 
+// ---- state colour theme -------------------------------------------------------
+// The UI uses one accent colour: the selected state's `accent`. From it we derive a
+// hover shade, a pale tint (selected menu item, soft badges) and a lighter shade for
+// dark mode, and put them on <html> as --brand, --brand-600, --brand-700, --brand-400,
+// --brand-soft, --brand-rgb. gov-pro.css maps them to the theme tokens (--ui-primary ...).
+const FALLBACK_ACCENT = "#1d4ed8";
+const hexToRgb = (hex) => {
+  const m = String(hex || "").trim().match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+};
+const toHex = (rgb) => `#${rgb.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
+// t = 0 keeps the colour, t = 1 gives `to`
+const mix = (rgb, to, t) => rgb.map((v, i) => v + (to[i] - v) * t);
+const WHITE = [255, 255, 255];
+const BLACK = [0, 0, 0];
+// lighter shade of the same hue and saturation (+dl lightness, 0-1): #0b2a5b -> about #1a4f9c
+const lighten = (rgb, dl) => {
+  const [r, g, b] = rgb.map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  const l2 = Math.min(0.85, l + dl);
+  const q = l2 < 0.5 ? l2 * (1 + s) : l2 + s - l2 * s;
+  const p = 2 * l2 - q;
+  const hue = (t) => {
+    let x = t;
+    if (x < 0) x += 1;
+    if (x > 1) x -= 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  if (s === 0) return [l2 * 255, l2 * 255, l2 * 255];
+  return [hue(h + 1 / 3) * 255, hue(h) * 255, hue(h - 1 / 3) * 255];
+};
+
+// the colour set for a state (also used for PDF documents and charts)
+export const stateColors = (state) => {
+  const base = hexToRgb(state?.accent) || hexToRgb(FALLBACK_ACCENT);
+  return {
+    brand: toHex(base),
+    brand600: toHex(mix(base, BLACK, 0.15)),
+    brand700: toHex(mix(base, BLACK, 0.3)),
+    brand500: toHex(lighten(base, 0.16)),
+    brand400: toHex(mix(base, WHITE, 0.45)),
+    brand200: toHex(mix(base, WHITE, 0.7)),
+    soft: toHex(mix(base, WHITE, 0.9)),
+    rgb: base,
+  };
+};
+
+export const applyStateTheme = (state = currentState()) => {
+  if (typeof document === "undefined") return;
+  const c = stateColors(state);
+  const s = document.documentElement.style;
+  s.setProperty("--brand", c.brand);
+  s.setProperty("--brand-600", c.brand600);
+  s.setProperty("--brand-700", c.brand700);
+  s.setProperty("--brand-500", c.brand500);
+  s.setProperty("--brand-400", c.brand400);
+  s.setProperty("--brand-200", c.brand200);
+  s.setProperty("--brand-soft", c.soft);
+  s.setProperty("--brand-rgb", c.rgb.join(", "));
+  s.setProperty("--state-accent", c.brand);
+};
+
 export const findState = (code) => STATES.find((s) => s.code === String(code || "").toUpperCase()) || null;
 
 // the saved state, or null when none is picked yet
@@ -91,6 +168,7 @@ export const saveSelectedState = (code) => {
   const s = findState(code);
   if (!s) return null;
   localStorage.setItem(KEY, s.code);
+  applyStateTheme(s);
   window.dispatchEvent(new Event(EVENT));
   return s;
 };
@@ -102,8 +180,12 @@ export const hasApscsclLink = () => currentState().code === "AP";
 // SuperAdmin only (Super Admin page): forget the state; the sign-in screen will ask again
 export const clearSelectedState = () => {
   localStorage.removeItem(KEY);
+  applyStateTheme(currentState());
   window.dispatchEvent(new Event(EVENT));
 };
+
+// colours of the saved state from the very first paint (sign-in screen included)
+applyStateTheme();
 
 // React hook: the current state; re-renders when it changes
 export function useSelectedState() {

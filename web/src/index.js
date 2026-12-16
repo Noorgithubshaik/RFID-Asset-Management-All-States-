@@ -51,6 +51,9 @@ import "react-datepicker/dist/react-datepicker.css";
 
 // Modern UI layer: keep this as the LAST stylesheet so it overrides page styles.
 import "./assets/css/modern-ui.css";
+// "Clean" design: light, one accent colour = the selected state's colour (stateConfig.js applyStateTheme).
+// Remove this line to go back to the previous look.
+import "./assets/css/gov-pro.css";
 
 // Every other page is downloaded only when its route is opened, so the
 // first load no longer pulls in code for all pages (charts, PDF, QR, ...).
@@ -150,6 +153,8 @@ const DistrictMaster = lazyPage(() => import("./oemadmin/masters/districtmaster.
 // our own CMR / UAN generation and truck tracking
 const Dispatches = lazyPage(() => import("./oemadmin/dispatch/dispatches.js"));
 const DispatchPage = lazyPage(() => import("./oemadmin/dispatch/dispatch.js"));
+const TruckAck = lazyPage(() => import("./oemadmin/dispatch/truckack.js"));
+const CmrView = lazyPage(() => import("./oemadmin/dispatch/cmrview.js"));
 
 // shown for the moment a page's code is being downloaded
 const PageLoading = () => (
@@ -239,6 +244,8 @@ export default function MainForm() {
         <Route path="/oemcyclehistory" element={<RequirePermission module="RFIDLifecycle" action="allow"><CycleHistory /></RequirePermission>}></Route>
         <Route path="/oemdispatches" element={<RequirePermission module="Dispatch" action="allow"><Dispatches /></RequirePermission>}></Route>
         <Route path="/oemdispatch" element={<RequirePermission module="Dispatch" action="allow"><DispatchPage /></RequirePermission>}></Route>
+        <Route path="/oemtruckack" element={<RequirePermission module="Dispatch" action="allow"><TruckAck /></RequirePermission>}></Route>
+        <Route path="/oemcmrview" element={<RequirePermission module="Dispatch" action="allow"><CmrView /></RequirePermission>}></Route>
         <Route path="/oemlocationstock" element={<RequirePermission module="Inventory" action="allow"><LocationStock /></RequirePermission>}></Route>
         <Route path="/oemrfidstock" element={<RequirePermission module="Inventory" action="allow"><RfidStock /></RequirePermission>}></Route>
         <Route path="/oemboxstock" element={<RequirePermission module="Inventory" action="allow"><BoxStock /></RequirePermission>}></Route>

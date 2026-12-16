@@ -13,7 +13,7 @@ import { format } from "date-fns";
 import IdleMonitor from "./../../common/idelmonitor.js";
 
 import LogoImg from "./../../images/logo-calon.png";
-import { useSelectedState } from "./../../common/stateConfig.js";
+import { useSelectedState, applyStateTheme } from "./../../common/stateConfig.js";
 
 //Datatable Modules
 import "datatables.net-dt/js/dataTables.dataTables";
@@ -200,6 +200,52 @@ const topbarStyles = `
     body.vertical-collpsed #page-topbar .navbar-header { padding-left: 70px; }
     #page-topbar #vertical-menu-btn { margin-left: 12px; }
   }
+
+  /* ================= Clean ================= */
+  #page-topbar {
+    background: #ffffff !important;
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--ui-border, #e6e8ec);
+    box-shadow: none;
+  }
+  [data-theme="dark"] #page-topbar { background: #11161d !important; border-bottom-color: #262d36; }
+  .rm-pill { background: transparent; border: 1px solid var(--ui-border, #e6e8ec); border-radius: 8px; height: 34px; font-weight: 500; }
+  .rm-pill i { color: var(--n-400, #a3abb6) !important; }
+  .rm-pill .lbl { color: var(--n-400, #a3abb6); font-weight: 600; }
+  .rm-pill .val { color: var(--ui-text, #374151); }
+  [data-theme="dark"] .rm-pill { border-color: #262d36; }
+  .rm-avatar { background: var(--brand, #1d4ed8) !important; box-shadow: none !important; }
+  .rm-user-meta .n { color: var(--ui-ink, #111827); font-weight: 600; }
+  .rm-client { border-radius: 8px; }
+  .rm-client-text strong, .rm-brand-title { color: var(--ui-ink, #111827); }
+  .rm-state-pill { background: var(--ui-primary-soft, #e8edfb); color: var(--ui-primary-700, #143497); }
+  #page-topbar #vertical-menu-btn, .rm-theme-toggle, #page-topbar .noti-icon { color: var(--n-500, #6b7280); }
+  #page-topbar #vertical-menu-btn:hover, .rm-theme-toggle:hover, #page-topbar .noti-icon:hover,
+  .rm-user-btn:hover { background: var(--n-100, #f1f3f5) !important; }
+  [data-theme="dark"] #page-topbar #vertical-menu-btn:hover,
+  [data-theme="dark"] .rm-theme-toggle:hover,
+  [data-theme="dark"] #page-topbar .noti-icon:hover,
+  [data-theme="dark"] .rm-user-btn:hover { background: #1a212b !important; }
+  .rm-user-menu .rm-user-head { background: var(--n-50, #f7f8fa); }
+  [data-theme="dark"] .rm-user-menu .rm-user-head { background: #181f28; }
+  /* user / location cards: icon tile in the state colour, small label over the value */
+  .rm-info-card { height: 46px !important; padding: 0 14px 0 6px !important; gap: 10px !important; border-radius: 10px !important;
+    background: #f8fafc !important; border: 1px solid var(--ui-border, #e6e8ec) !important; max-width: 320px;
+    box-shadow: 0 1px 2px rgba(17,24,39,.04); transition: border-color .15s ease, box-shadow .15s ease; }
+  .rm-info-card:hover { border-color: var(--brand-400, #7b98e8) !important; box-shadow: 0 6px 14px -10px rgba(var(--brand-rgb, 11, 42, 91), .5); }
+  .rm-info-card > i { width: 34px; height: 34px; border-radius: 8px; display: inline-grid; place-items: center; font-size: 18px !important;
+    color: #fff !important; background: linear-gradient(120deg, var(--brand, #0b2a5b) 0%, var(--brand-500, #1a4f9c) 100%);
+    box-shadow: 0 6px 12px -6px rgba(var(--brand-rgb, 11, 42, 91), .7); }
+  .rm-info-text { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.2; }
+  .rm-info-card .lbl { font-size: 10px !important; font-weight: 700 !important; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8 !important; }
+  .rm-info-card .val { font-size: 13px; font-weight: 700; color: var(--brand-700, #0b2a5b) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-theme="dark"] .rm-info-card { background: #151b23 !important; border-color: #262d36 !important; }
+  [data-theme="dark"] .rm-info-card .val { color: #f0f3f6 !important; }
+
+  /* today's date next to the user pills */
+  .rm-today { font-size: 12.5px; color: var(--ui-muted, #6b7280); white-space: nowrap; }
+  .rm-today b { color: var(--ui-text, #374151); font-weight: 600; }
+  [data-theme="dark"] .rm-today b { color: #c9d1d9; }
 `;
 
 function TopBar() {
@@ -213,6 +259,10 @@ function TopBar() {
     document.documentElement.setAttribute("data-bs-theme", theme);
     try { localStorage.setItem("THEME", theme); } catch (e) { /* storage blocked */ }
   }, [theme]);
+
+  // the selected state's colour drives the whole theme (gov-pro.css); this also covers a
+  // state change made in another browser tab
+  useEffect(() => { applyStateTheme(selState); }, [selState]);
 
   useEffect(() => {
     const favicon = document.querySelector("link[rel~='icon']");
@@ -381,17 +431,25 @@ function TopBar() {
 
           {/* ---------- Who is logged in + where ---------- */}
           <div className="d-none d-lg-flex align-items-center flex-nowrap gap-2 ms-2">
-            <div className="rm-pill" title={userText}>
+            <div className="rm-pill rm-info-card" title={userText}>
               <i className="bx bx-user-pin"></i>
-              <span className="lbl">User ID</span>
-              <span className="val">{userText}</span>
+              <span className="rm-info-text">
+                <span className="lbl">Logged in as</span>
+                <span className="val">{userText}</span>
+              </span>
             </div>
 
-            <div className="rm-pill" title={CLIENT_COMPANYNAME}>
+            <div className="rm-pill rm-info-card" title={CLIENT_COMPANYNAME}>
               <i className="bx bx-map"></i>
-              <span className="val">{CLIENT_COMPANYNAME}</span>
+              <span className="rm-info-text">
+                <span className="lbl">Location</span>
+                <span className="val">{CLIENT_COMPANYNAME}</span>
+              </span>
             </div>
           </div>
+          <span className="rm-today d-none d-xxl-inline ms-3">
+            <b>{format(new Date(), "EEE, dd MMM yyyy")}</b>
+          </span>
         </div>
 
         <div className="d-flex align-items-center">

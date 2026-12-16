@@ -1,0 +1,351 @@
+/*
+ * RFID Asset Management - "Clean" design layer (light, one accent colour)
+ * -------------------------------------------------------------------------
+ * Imported from src/index.js right after modern-ui.css, so it is the last
+ * stylesheet and wins over bootstrap, Skote (app.min.css), admin-page-theme.css
+ * and modern-ui.css. Styling only: remove the import to get the previous look.
+ *
+ * Look: white surfaces, neutral greys, one accent colour used only for buttons,
+ * links, focus and the selected menu item. The accent is the selected state's
+ * colour: common/stateConfig.js (applyStateTheme) puts --brand, --brand-600,
+ * --brand-700, --brand-400, --brand-200, --brand-soft and --brand-rgb on <html>.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Tokens                                                              */
+/* ------------------------------------------------------------------ */
+:root {
+  /* defaults until stateConfig.js sets the state's colours */
+  --brand: #1d4ed8;
+  --brand-600: #1941b8;
+  --brand-700: #143497;
+  --brand-400: #7b98e8;
+  --brand-200: #bccbf3;
+  --brand-soft: #e8edfb;
+  --brand-rgb: 29, 78, 216;
+
+  /* neutral greys */
+  --n-0: #ffffff;
+  --n-25: #fbfbfc;
+  --n-50: #f7f8fa;
+  --n-100: #f1f3f5;
+  --n-200: #e6e8ec;
+  --n-300: #d5d9df;
+  --n-400: #a3abb6;
+  --n-500: #6b7280;
+  --n-600: #4b5563;
+  --n-700: #374151;
+  --n-900: #111827;
+
+  /* modern-ui.css tokens */
+  --ui-font: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ui-primary: var(--brand);
+  --ui-primary-600: var(--brand-600);
+  --ui-primary-700: var(--brand-700);
+  --ui-primary-soft: var(--brand-soft);
+  --ui-accent: #12b76a;
+  --ui-accent-soft: #e8f8f0;
+  --ui-warn: #f59e0b;
+  --ui-danger: #d92d20;
+  --ui-page: var(--n-50);
+  --ui-card: var(--n-0);
+  --ui-ink: var(--n-900);
+  --ui-text: var(--n-700);
+  --ui-muted: var(--n-500);
+  --ui-border: var(--n-200);
+  --ui-border-strong: var(--n-300);
+  --ui-row-hover: var(--n-50);
+  --ui-th-bg: var(--n-50);
+  --ui-th-text: var(--n-600);
+  --ui-row-alt: var(--n-0);
+  --ui-radius-sm: 6px;
+  --ui-radius: 8px;
+  --ui-radius-lg: 10px;
+  --ui-shadow-xs: 0 1px 2px rgba(17, 24, 39, .04);
+  --ui-shadow: 0 1px 2px rgba(17, 24, 39, .04);
+  --ui-shadow-md: 0 4px 16px -6px rgba(17, 24, 39, .12);
+  --ui-shadow-lg: 0 20px 40px -16px rgba(17, 24, 39, .25);
+  --ui-ring: 0 0 0 3px rgba(var(--brand-rgb), .18);
+
+  /* admin-page-theme.css tokens */
+  --rm-ui-ink: var(--ui-ink);
+  --rm-ui-text: var(--ui-text);
+  --rm-ui-muted: var(--ui-muted);
+  --rm-ui-border: var(--ui-border);
+  --rm-ui-soft: var(--n-50);
+  --rm-ui-primary: var(--ui-primary);
+  --rm-ui-primary-soft: var(--ui-primary-soft);
+  --rm-ui-radius: var(--ui-radius-lg);
+  --rm-ui-shadow: var(--ui-shadow);
+  --rm-ui-page: var(--ui-page);
+  --rm-ui-card: var(--ui-card);
+  --rm-ui-input-border: var(--ui-border-strong);
+  --rm-ui-th-soft: var(--ui-th-bg);
+  --rm-ui-row-border: var(--n-100);
+  --rm-ui-row-hover: var(--ui-row-hover);
+  --rm-ui-row-alt: var(--ui-row-alt);
+  --rm-ui-focus: var(--brand-400);
+  --rm-ui-th-navy: var(--ui-th-bg);
+  --rm-ui-th-navy-border: var(--ui-border);
+}
+
+[data-theme="dark"] {
+  --ui-primary: var(--brand-400);
+  --ui-primary-600: var(--brand-200);
+  --ui-primary-700: var(--brand-200);
+  --ui-primary-soft: rgba(var(--brand-rgb), .22);
+  --ui-page: #0d1117;
+  --ui-card: #151b23;
+  --ui-ink: #f0f3f6;
+  --ui-text: #c9d1d9;
+  --ui-muted: #8b949e;
+  --ui-border: #262d36;
+  --ui-border-strong: #333b46;
+  --ui-row-hover: #1a212b;
+  --ui-th-bg: #181f28;
+  --ui-th-text: #aeb7c2;
+  --ui-row-alt: #151b23;
+  --ui-ring: 0 0 0 3px rgba(var(--brand-rgb), .35);
+  --rm-ui-soft: #181f28;
+  --rm-ui-input-bg: #11161d;
+  --rm-ui-row-border: #222932;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base + page header                                                  */
+/* ------------------------------------------------------------------ */
+html body { background: var(--ui-page); font-size: 13.5px; color: var(--ui-text); }
+::selection { background: rgba(var(--brand-rgb), .16); }
+html body #layout-wrapper,
+html body .main-content,
+html body .page-content { background: var(--ui-page) !important; }
+html body .page-content { animation-duration: .18s; }
+
+html body .main-content .page-title-box {
+  padding-bottom: 0 !important;
+  margin-bottom: 20px !important;
+  border-bottom: 0;
+}
+html body .main-content .page-title-box h4,
+html body .main-content .page-title {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.015em;
+  color: var(--ui-ink) !important;
+}
+html body .main-content .breadcrumb { background: transparent; padding: 0; }
+html body .main-content .breadcrumb-item,
+html body .main-content .breadcrumb-item a { color: var(--ui-muted); }
+html body .main-content .breadcrumb-item + .breadcrumb-item::before { color: var(--n-400); content: "/"; }
+html body .main-content .breadcrumb-item.active { color: var(--ui-ink) !important; font-weight: 600; }
+
+/* ------------------------------------------------------------------ */
+/* Cards: flat, thin border, no hover jump                             */
+/* ------------------------------------------------------------------ */
+html body .main-content .card {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow);
+}
+html body .main-content .card:hover { box-shadow: var(--ui-shadow); }
+html body .main-content .card-header { padding: 14px 20px; background: var(--ui-card); }
+html body .main-content .card-body { padding: 20px; }
+html body .card-title::before { display: none; }
+html body .card-title { font-size: 15px; }
+
+/* ------------------------------------------------------------------ */
+/* Tables: light header, thin row lines, no zebra                      */
+/* ------------------------------------------------------------------ */
+html body .main-content .table thead th,
+html body .main-content table.dataTable thead > tr > th,
+html body .main-content table.dataTable thead > tr > td,
+html body .modal .table thead th,
+html body .dataTables_wrapper .dataTables_scrollHead table thead th,
+html body .dataTables_wrapper .dataTables_scrollHead table thead td,
+html body table.dataTable thead > tr > th,
+html body table.dataTable thead > tr > td {
+  background: var(--ui-th-bg) !important;
+  background-color: var(--ui-th-bg) !important;
+  color: var(--ui-th-text) !important;
+  border-color: var(--ui-border) !important;
+  border-bottom: 1px solid var(--ui-border) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0;
+  text-transform: none;
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+}
+html body table.dataTable thead .sorting:before,
+html body table.dataTable thead .sorting:after,
+html body table.dataTable thead .sorting_asc:before,
+html body table.dataTable thead .sorting_asc:after,
+html body table.dataTable thead .sorting_desc:before,
+html body table.dataTable thead .sorting_desc:after { color: var(--n-400) !important; }
+html body table.dataTable thead .sorting_asc:before,
+html body table.dataTable thead .sorting_desc:after { color: var(--ui-primary) !important; }
+
+/* keep the DataTables sizing row (a copy of the header inside the body) invisible */
+html body .main-content .dataTables_wrapper .dataTables_scrollBody table thead > tr > th,
+html body .main-content .dataTables_wrapper .dataTables_scrollBody table thead > tr > td,
+html body .modal .dataTables_wrapper .dataTables_scrollBody table thead > tr > th,
+html body .modal .dataTables_wrapper .dataTables_scrollBody table thead > tr > td {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-bottom-width: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+html body .main-content .table tbody tr:nth-of-type(even) > *,
+html body .main-content table.dataTable tbody tr:nth-of-type(even) > * { background-color: transparent; }
+html body .main-content .table tbody td,
+html body .main-content table.dataTable tbody td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 13px;
+  color: var(--ui-text);
+  border-color: var(--n-100);
+}
+[data-theme="dark"] .main-content .table tbody td,
+[data-theme="dark"] .main-content table.dataTable tbody td { border-color: var(--ui-border); }
+html body .main-content .table tbody tr:hover > *,
+html body .main-content table.dataTable tbody tr:hover > * { background: var(--ui-row-hover) !important; }
+html body .main-content .table-responsive { border-radius: var(--ui-radius); border-color: var(--ui-border); }
+html body .main-content .card .table-responsive { border-left: 0; border-right: 0; border-radius: 0; }
+html body .main-content .card-body[style*="padding: 0"] .table-responsive { border: 0; }
+
+/* DataTables controls */
+html body .dataTables_wrapper .dataTables_filter input,
+html body .dataTables_wrapper .dataTables_length select { min-height: 36px; border-radius: 8px; box-shadow: none; }
+html body .dataTables_wrapper .dataTables_paginate .paginate_button {
+  border-radius: 6px !important; min-width: 32px; padding: 5px 10px !important; box-shadow: none;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
+  border-color: var(--ui-border-strong) !important; background: var(--n-100) !important; color: var(--ui-ink) !important;
+}
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current,
+html body .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+  border-color: var(--ui-primary) !important; background: var(--ui-primary) !important; color: #fff !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Forms                                                               */
+/* ------------------------------------------------------------------ */
+html body .main-content .form-control,
+html body .main-content .form-select,
+html body .modal .form-control,
+html body .modal .form-select {
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  box-shadow: none;
+}
+html body .main-content .form-control:hover,
+html body .main-content .form-select:hover { border-color: var(--n-400); }
+html body .main-content .form-control-sm,
+html body .main-content .form-select-sm { min-height: 32px; font-size: 12.5px; border-radius: 7px; }
+html body .main-content .form-control::placeholder { color: var(--n-400); }
+html body .main-content label,
+html body .main-content .form-label,
+html body .modal label { color: var(--ui-text); font-weight: 600; }
+html body .main-content .form-check-input:checked { background-color: var(--ui-primary); border-color: var(--ui-primary); }
+
+/* ------------------------------------------------------------------ */
+/* Buttons                                                             */
+/* ------------------------------------------------------------------ */
+html body .btn { border-radius: 8px; font-weight: 600; box-shadow: none; }
+html body .btn-sm { border-radius: 7px; }
+html body .btn:active:not(:disabled) { transform: none; }
+html body .btn-primary,
+html body .btn-success {
+  background: var(--ui-primary);
+  border-color: var(--ui-primary);
+  color: #fff;
+  box-shadow: none;
+}
+html body .btn-primary:hover,
+html body .btn-primary:focus,
+html body .btn-primary:active,
+html body .btn-success:hover,
+html body .btn-success:focus {
+  background: var(--ui-primary-600) !important;
+  border-color: var(--ui-primary-600) !important;
+  color: #fff !important;
+  box-shadow: none;
+}
+html body .btn-primary:disabled { background: var(--ui-primary); border-color: var(--ui-primary); opacity: .5; }
+html body .btn-outline-primary,
+html body .btn-outline-success { color: var(--ui-primary); border-color: var(--ui-border-strong); background: var(--ui-card); }
+html body .btn-outline-primary:hover,
+html body .btn-outline-success:hover { background: var(--ui-primary-soft); border-color: var(--ui-primary); color: var(--ui-primary-700); }
+html body .btn-light,
+html body .btn-secondary,
+html body .btn-outline-secondary { background: var(--ui-card); border-color: var(--ui-border-strong); color: var(--ui-text); box-shadow: none; }
+html body .btn-light:hover,
+html body .btn-secondary:hover,
+html body .btn-outline-secondary:hover { background: var(--n-100); border-color: var(--ui-border-strong); color: var(--ui-ink); }
+[data-theme="dark"] .btn-light:hover,
+[data-theme="dark"] .btn-secondary:hover,
+[data-theme="dark"] .btn-outline-secondary:hover { background: #1f2630; }
+html body .btn-info { background: var(--ui-card); border-color: var(--ui-border-strong); color: var(--ui-text); }
+html body .btn-info:hover { background: var(--n-100); color: var(--ui-ink); }
+
+/* ------------------------------------------------------------------ */
+/* Badges, alerts, links                                               */
+/* ------------------------------------------------------------------ */
+html body .badge { font-weight: 600; }
+html body .badge.bg-primary,
+html body .badge.badge-soft-primary { background: var(--ui-primary-soft) !important; color: var(--ui-primary-700) !important; }
+[data-theme="dark"] .badge.bg-primary { color: var(--brand-200) !important; }
+html body .main-content a:not(.btn):not(.mennnu):not(.dropdown-item):not(.page-link) { color: var(--ui-primary); }
+html body .main-content a:not(.btn):not(.mennnu):not(.dropdown-item):not(.page-link):hover { color: var(--ui-primary-700); }
+html body .pagination .page-item.active .page-link { background: var(--ui-primary); border-color: var(--ui-primary); }
+
+/* ------------------------------------------------------------------ */
+/* Nav tabs                                                            */
+/* ------------------------------------------------------------------ */
+html body .main-content .nav-tabs .nav-link.active { color: var(--ui-ink); border-bottom-color: var(--ui-primary); }
+html body .main-content .nav-pills .nav-link.active { background: var(--ui-primary); }
+
+/* ------------------------------------------------------------------ */
+/* Modals and dropdowns                                                */
+/* ------------------------------------------------------------------ */
+html body .modal-content { border-radius: 12px; }
+html body .modal-header { background: var(--ui-card); }
+html body .modal-title { font-weight: 700; }
+html body .modal-backdrop.show { backdrop-filter: none; }
+html body .dropdown-menu { box-shadow: var(--ui-shadow-md); }
+html body .dropdown-item:hover { background: var(--n-100); color: var(--ui-ink); }
+[data-theme="dark"] .dropdown-item:hover { background: #1f2630; }
+
+/* ------------------------------------------------------------------ */
+/* Sign-in / sign-out visual panel: the state's colour                 */
+/* ------------------------------------------------------------------ */
+html body .rm-auth-page .rm-auth-visual {
+  background:
+    radial-gradient(800px 480px at 0% 0%, rgba(255, 255, 255, .12), transparent 60%),
+    linear-gradient(155deg, var(--brand-700) 0%, var(--brand) 100%);
+}
+html body .rm-auth-page .rm-auth-card { border-radius: 14px; box-shadow: 0 20px 50px -24px rgba(17, 24, 39, .25); }
+html body .rm-auth-page .rm-auth-card .form-control,
+html body .rm-auth-page .rm-auth-card .form-select { border-radius: 8px; }
+html body .rm-auth-page .rm-auth-card .btn-primary {
+  border-radius: 8px;
+  background: var(--brand);
+  border-color: var(--brand);
+}
+html body .rm-auth-page .rm-auth-card .btn-primary:hover {
+  background: var(--brand-600);
+  border-color: var(--brand-600);
+  box-shadow: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Print: clean paper output for every page                            */
+/* ------------------------------------------------------------------ */
+@media print {
+  html body, html body .page-content, html body .main-content { background: #fff !important; }
+  html body .main-content .card { box-shadow: none !important; border-color: #ccc !important; }
+  html body .main-content .table thead th { background: #eee !important; color: #000 !important; }
+}

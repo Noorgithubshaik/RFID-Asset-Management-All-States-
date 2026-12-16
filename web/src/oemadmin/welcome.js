@@ -3,7 +3,7 @@ import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
 import { can, isSuperAdmin } from "./../common/permissions.js";
-import { currentState } from "./../common/stateConfig.js";
+import { currentState, stateColors } from "./../common/stateConfig.js";
 
 import "../assets/css/admin-page-theme.css";
 import "../assets/css/bootstrap.min.css";
@@ -101,8 +101,11 @@ const styles = `
   /* banner */
   .db-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     padding: 18px 22px; margin-bottom: 18px; border-radius: 14px; color: #fff;
-    background: linear-gradient(120deg, #0b2a5b 0%, #123d7e 60%, #1a4f9c 100%); box-shadow: 0 10px 24px -12px rgba(11,42,91,.55); }
-  .db-banner::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: linear-gradient(90deg, #f59e0b, #fbbf24 50%, #16a34a); }
+    background:
+      radial-gradient(600px 220px at 100% 0%, rgba(25,160,124,.35), transparent 70%),
+      linear-gradient(120deg, #081a2c 0%, #0b2239 45%, #0d3b3a 100%);
+    box-shadow: 0 12px 28px -14px rgba(8,26,44,.7); }
+  .db-banner::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, var(--state-accent, #0f7a5f), #19a07c 55%, #d4a017); }
   .db-banner .eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #fcd34d; }
   .db-banner h1 { margin: 5px 0 3px; font-size: 21px; font-weight: 750; color: #fff; }
   .db-banner p { margin: 0; font-size: 12.5px; color: #c7d4ea; }
@@ -111,7 +114,7 @@ const styles = `
     border: 1px solid rgba(255,255,255,.16); font-size: 11.5px; color: #e2e8f5; }
   .db-live .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; animation: db-blink 1.6s infinite; }
   .db-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25);
-    background: #fff; color: #0b2a5b; font-size: 12px; font-weight: 650; }
+    background: #fff; color: #0b2239; font-size: 12px; font-weight: 650; }
   .db-btn.ghost { background: transparent; color: #fff; }
   .db-btn:disabled { opacity: .7; }
   .db-spin { animation: db-rot 1s linear infinite; }
@@ -122,7 +125,7 @@ const styles = `
   /* section titles and boxes */
   .db-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 10px; flex-wrap: wrap; }
   .db-sec h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: #1e3a66; display: flex; align-items: center; gap: 9px; }
-  .db-sec h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: #f59e0b; }
+  .db-sec h2::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: linear-gradient(180deg, #19a07c, #0c6650); }
   .db-sec span { font-size: 11.5px; color: #64748b; }
   .db-box { height: calc(100% - 18px); margin-bottom: 18px; background: #fff; border: 1px solid #e3e8ef; border-radius: 12px; box-shadow: 0 1px 2px rgba(15,31,58,.04); }
   .db-box-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #eef1f6; flex-wrap: wrap; }
@@ -147,9 +150,9 @@ const styles = `
   /* 2. flow */
   .db-flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: 4px 2px 6px; }
   .db-node { flex: 1 1 0; min-width: 132px; border: 1px solid #e3e8ef; border-radius: 12px; padding: 12px; text-align: center; background: #fff; transition: border-color .15s, box-shadow .15s; }
-  .db-node[data-link]:hover { border-color: #1a4f9c; box-shadow: 0 8px 18px -12px rgba(15,31,58,.35); }
+  .db-node[data-link]:hover { border-color: var(--ui-primary, #0f7a5f); box-shadow: 0 8px 18px -12px rgba(15,31,58,.35); }
   .db-node.muted { background: #f8fafc; }
-  .db-node .ic { width: 38px; height: 38px; border-radius: 50%; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; background: #eef4ff; color: #1a4f9c; font-size: 15px; }
+  .db-node .ic { width: 38px; height: 38px; border-radius: 50%; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; background: var(--ui-primary-soft, #e6f4ef); color: var(--ui-primary, #0f7a5f); font-size: 15px; }
   .db-node.muted .ic { background: #eef1f5; color: #64748b; }
   .db-node .lbl { font-size: 12px; font-weight: 700; color: #334155; }
   .db-node .big { font-size: 22px; font-weight: 800; line-height: 1.15; margin-top: 2px; }
@@ -229,6 +232,172 @@ const styles = `
   .db-season-table th.grp { text-align: center; border-bottom: 2px solid var(--c, #cbd5e1); }
   .db-season-table tr.on td { background: #f0fdf4; }
 
+  /* ================= Gov Pro dashboard ================= */
+  .db { color: #0f1c2d; }
+  /* banner: more room, clearer hierarchy */
+  .db-banner { padding: 22px 26px; border-radius: 14px; margin-bottom: 22px; }
+  .db-banner .eyebrow { color: #e9c46a; letter-spacing: .14em; }
+  .db-banner h1 { font-size: 23px; margin: 6px 0 4px; letter-spacing: -.01em; }
+  .db-banner p { color: #b9c7d6; font-size: 13px; }
+  .db-btn { height: 36px; border-radius: 8px; }
+  .db-season { height: 36px; border-radius: 8px; }
+  .db-live { height: 36px; border-radius: 8px; }
+
+  /* section titles */
+  .db-sec { margin: 8px 0 12px; }
+  .db-sec h2 { color: #0b2239; font-size: 12.5px; letter-spacing: .08em; }
+  .db-sec span { font-size: 12px; }
+
+  /* key numbers: one clean card style, icon on the right, big number */
+  .db-kpis { gap: 14px; margin-bottom: 24px; }
+  .db-kpi { position: relative; border: 1px solid #e2e7ed; border-top: 1px solid #e2e7ed; border-radius: 12px; padding: 16px 18px 14px;
+    gap: 4px; box-shadow: 0 1px 2px rgba(15,28,45,.04); overflow: hidden; }
+  .db-kpi::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--c); opacity: .85; }
+  .db-kpi[data-link]:hover { transform: none; box-shadow: 0 10px 22px -14px rgba(15,28,45,.45); border-color: #cfd6df; }
+  .db-kpi .h { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; padding-right: 44px; min-height: 18px; }
+  .db-kpi .h i { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 10px; font-size: 15px; }
+  .db-kpi .v { font-size: 30px; font-weight: 800; color: #0b2239; letter-spacing: -.02em; margin-top: 6px; }
+  .db-kpi .f { font-size: 12px; color: #64748b; }
+
+  /* boxes */
+  .db-box { border-color: #e2e7ed; box-shadow: 0 1px 2px rgba(15,28,45,.04); }
+  .db-box-head { padding: 14px 18px; border-bottom-color: #edf0f4; }
+  .db-box-head h3 { font-size: 14px; font-weight: 750; color: #0b2239; }
+  .db-box-head small { font-size: 12px; }
+  .db-box-body { padding: 16px 18px; }
+  .db-chart { height: 270px; }
+  .db-chart-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    background: rgba(255,255,255,.88); color: #64748b; font-size: 13px; font-weight: 600; border-radius: 8px; }
+  .db-chart-empty i { font-size: 26px; color: #b8c4d1; }
+  .db-empty { padding: 40px 8px; font-size: 13px; }
+
+  /* flow */
+  .db-node { padding: 14px 12px; border-color: #e2e7ed; }
+  .db-node .lbl { font-size: 12.5px; color: #0b2239; }
+  .db-node .big { font-size: 24px; color: #0b2239; }
+  .db-node .ic { width: 42px; height: 42px; }
+  .db-node.muted .ic { background: #eef1f5; color: #64748b; }
+  .db-arrow b { background: #fdf6e3; color: #8a5a00; }
+
+  /* things to act on */
+  .db-alerts li { padding: 12px 6px; border-radius: 8px; border-bottom-style: solid; border-bottom-color: #f0f2f5; }
+  .db-alerts b { font-size: 13.5px; color: #0f1c2d; }
+  .db-alerts small { display: block; margin-top: 1px; }
+
+  /* tables in boxes */
+  .db-table th { background: #f4f6f8; color: #3b4a5a; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+    padding: 10px 12px; border-bottom: 1px solid #dfe5ec; }
+  .db-table td { padding: 10px 12px; border-top-color: #eef1f4; }
+  .db-table tbody tr:hover td { background: #f3f8f6; }
+
+  /* location cards */
+  .db-ls { gap: 14px; margin-bottom: 24px; }
+  .db-ls-card { border-color: #e2e7ed; border-radius: 12px; }
+  .db-ls-card:hover { transform: none; box-shadow: 0 10px 22px -14px rgba(15,28,45,.45); }
+  .db-ls-top .nm { color: #0b2239; }
+  .db-ls-stock .v { color: #0b2239; }
+  .db-ls-grid { background: #f8fafb; }
+  .db-ls-grid .n { color: #0b2239; }
+  .db-ls-grid .n.warn { color: #a86a00; }
+
+  /* dark mode */
+  [data-theme="dark"] .db, [data-theme="dark"] .db-kpi .v, [data-theme="dark"] .db-node .big, [data-theme="dark"] .db-node .lbl,
+  [data-theme="dark"] .db-ls-top .nm, [data-theme="dark"] .db-ls-stock .v, [data-theme="dark"] .db-ls-grid .n,
+  [data-theme="dark"] .db-box-head h3, [data-theme="dark"] .db-sec h2, [data-theme="dark"] .db-alerts b { color: #e6edf5; }
+  [data-theme="dark"] .db-kpi, [data-theme="dark"] .db-box, [data-theme="dark"] .db-node, [data-theme="dark"] .db-ls-card { background: #121c2b; border-color: #223044; }
+  [data-theme="dark"] .db-box-head, [data-theme="dark"] .db-ls-grid, [data-theme="dark"] .db-ls-grid > div { border-color: #1f2c3f; }
+  [data-theme="dark"] .db-ls-grid, [data-theme="dark"] .db-node.muted, [data-theme="dark"] .db-table th { background: #162234; color: #b3c1d1; }
+  [data-theme="dark"] .db-table td { border-top-color: #1f2c3f; }
+  [data-theme="dark"] .db-chart-empty { background: rgba(18,28,43,.9); }
+
+  /* ================= Clean dashboard (light, one accent: the state's colour) ================= */
+  .db { color: var(--ui-ink, #111827); }
+  /* header banner: state-colour gradient, gold-to-green line on top, gold department name */
+  .db-banner { position: relative; overflow: hidden; color: #fff; border: 0; border-radius: 12px; margin-bottom: 12px;
+    padding: 18px 22px 16px; gap: 12px; min-height: 100px;
+    background: linear-gradient(120deg, var(--brand, #0b2a5b) 0%, var(--brand-500, #1a4f9c) 100%) !important;
+    box-shadow: 0 12px 26px -14px rgba(var(--brand-rgb, 11, 42, 91), .7); }
+  .db-banner::before { display: block; content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 45%, #16a34a 100%); }
+  .db-banner .eyebrow { color: #fbbf24; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.2; }
+  .db-banner h1 { color: #fff; font-size: 19.5px; font-weight: 800; margin: 7px 0 6px; letter-spacing: -.01em; line-height: 1.2; }
+  .db-banner p { color: #d6e0f0; font-size: 12px; line-height: 1.35; }
+  .db-actions { gap: 8px; }
+  .db-btn { height: 34px; padding: 0 14px; gap: 6px; border-radius: 8px; background: #fff; color: var(--brand-700, #0b2a5b);
+    border: 1px solid #fff; font-size: 12.5px; font-weight: 700; }
+  .db-btn:hover:not(:disabled) { background: #f1f5f9; }
+  .db-btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.45); }
+  .db-btn.ghost:hover { background: rgba(255,255,255,.12); }
+  .db-season { height: 32px; border-radius: 8px; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.35); font-size: 12px; padding: 0 8px; }
+  .db-live { height: 34px; padding: 0 14px; border-radius: 8px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.25);
+    color: #e8eef8; font-size: 12px; font-weight: 500; }
+  .db-live .dot { width: 7px; height: 7px; }
+  /* season filter: a slim row under the banner */
+  .db-filter { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 12px; color: var(--ui-muted, #64748b); }
+  .db-filter label { margin: 0; font-weight: 600; }
+  .db-filter select { height: 32px; min-height: 32px !important; width: auto; padding: 0 28px 0 10px; font-size: 12.5px; border-radius: 8px; }
+  .db-live b { color: #fff; font-weight: 700; margin-left: 3px; }
+  .db-live .dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.25); }
+
+  .db-sec h2 { color: var(--ui-ink, #111827); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+  .db-sec h2::before { display: none; }
+  .db-sec span { color: var(--ui-muted, #6b7280); }
+
+  /* key numbers: white cards, grey label, big dark number, small tinted icon */
+  .db-kpi { box-shadow: none; border-radius: 10px; }
+  .db-kpi::after { display: none; }
+  .db-kpi[data-link]:hover { border-color: var(--ui-border-strong, #d5d9df); box-shadow: 0 4px 14px -8px rgba(17,24,39,.2); }
+  .db-kpi .h { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 500; color: var(--ui-muted, #6b7280); }
+  .db-kpi .h i { width: 34px; height: 34px; border-radius: 8px; font-size: 14px; }
+  .db-kpi .v { color: var(--ui-ink, #111827); font-weight: 700; font-size: 28px; }
+
+  .db-box, .db-ls-card, .db-node { box-shadow: none; border-radius: 10px; border-color: var(--ui-border, #e6e8ec); }
+  .db-box-head h3 { color: var(--ui-ink, #111827); font-weight: 600; }
+  .db-node .lbl, .db-node .big, .db-ls-top .nm, .db-ls-stock .v, .db-ls-grid .n { color: var(--ui-ink, #111827); }
+  .db-node .big, .db-ls-stock .v { font-weight: 700; }
+  .db-node[data-link]:hover, .db-ls-card:hover { border-color: var(--ui-border-strong, #d5d9df); box-shadow: 0 4px 14px -8px rgba(17,24,39,.2); }
+  .db-ls-top .ic { border-radius: 8px; }
+  .db-ls-grid { background: var(--n-50, #f7f8fa); }
+  .db-table th { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; background: var(--n-50, #f7f8fa); color: var(--n-600, #4b5563); }
+  .db-table tbody tr:hover td { background: var(--n-50, #f7f8fa); }
+  [data-link]:focus-visible { outline: 3px solid rgba(var(--brand-rgb, 29,78,216), .3); }
+
+  [data-theme="dark"] .db-banner { border-bottom-color: #262d36; }
+  [data-theme="dark"] .db-banner h1, [data-theme="dark"] .db-sec h2, [data-theme="dark"] .db-kpi .v { color: #f0f3f6; }
+  [data-theme="dark"] .db-kpi, [data-theme="dark"] .db-box, [data-theme="dark"] .db-node, [data-theme="dark"] .db-ls-card { background: #151b23; border-color: #262d36; }
+  [data-theme="dark"] .db-ls-grid, [data-theme="dark"] .db-table th, [data-theme="dark"] .db-node.muted { background: #181f28; }
+  .db-season option { color: #111827; }
+
+  /* ---- cards styled like the header and buttons ---- */
+  .db-sec h2 { font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--brand-700, #0b2a5b); }
+  .db-sec h2::before { display: block; content: ""; width: 4px; height: 16px; border-radius: 2px; background: #fbbf24; }
+
+  /* icon tiles: solid colour + white icon (state colour gradient for the normal cards) */
+  .db-kpi .h i { background: var(--c) !important; color: #fff !important; box-shadow: 0 6px 12px -6px var(--c);
+    background-image: linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,0)) !important; }
+  .db-ls-top .ic, .db-node:not(.muted) .ic {
+    background: linear-gradient(120deg, var(--brand, #0b2a5b) 0%, var(--brand-500, #1a4f9c) 100%) !important; color: #fff !important;
+    box-shadow: 0 6px 12px -6px rgba(var(--brand-rgb, 11, 42, 91), .7); }
+  .db-kpi .v, .db-ls-stock .v, .db-node .big { color: var(--brand-700, #0b2a5b) !important; }
+
+  /* clickable cards: arrow + hover like a button */
+  .db-kpi[data-link], .db-ls-card, .db-node[data-link] { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+  .db-kpi[data-link]::after { display: block; content: "›"; position: absolute; left: auto; right: 16px; bottom: 10px; height: auto;
+    background: none; opacity: 1; font-size: 22px; line-height: 1; color: #94a3b8; transition: transform .15s ease, color .15s ease; }
+  .db-kpi[data-link]:hover, .db-node[data-link]:hover, .db-ls-card:hover {
+    transform: translateY(-2px); border-color: var(--brand-400, #7b98e8) !important;
+    box-shadow: 0 12px 24px -14px rgba(var(--brand-rgb, 11, 42, 91), .55) !important; }
+  .db-kpi[data-link]:hover::after { color: var(--brand, #0b2a5b); transform: translateX(3px); }
+  .db-kpi[data-link]:active, .db-node[data-link]:active { transform: translateY(0); }
+  @media (prefers-reduced-motion: reduce) { .db-kpi[data-link]:hover, .db-node[data-link]:hover, .db-ls-card:hover { transform: none; } }
+
+  /* box headings get the same small gold bar as the section titles */
+  .db-box-head h3 { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--brand-700, #0b2a5b); }
+  .db-box-head h3::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--brand, #0b2a5b); }
+
+  [data-theme="dark"] .db-sec h2, [data-theme="dark"] .db-box-head h3,
+  [data-theme="dark"] .db-kpi .v, [data-theme="dark"] .db-ls-stock .v, [data-theme="dark"] .db-node .big { color: #f0f3f6 !important; }
+
   @media print {
     #page-topbar, .vertical-menu, .db-actions, .rightbar-overlay { display: none !important; }
     .main-content { margin-left: 0 !important; }
@@ -252,7 +421,15 @@ const barOptions = (legend = true) => ({
 const doughnutOptions = { responsive: true, maintainAspectRatio: false, cutout: "66%", plugins: { legend: LEGEND } };
 
 const PARTY_LABELS = { DEPT: "Department", RM: "Rice Mill", GD: "Buffer Godown", ML: "MLS Point", MS: "MLS Point", FPS: "Fair Price Shop", FP: "Fair Price Shop" };
-const PARTY_COLORS = { DEPT: "#6366f1", RM: "#0b2a5b", GD: "#0e7490", ML: "#f59e0b", MS: "#f59e0b", FPS: "#16a34a", FP: "#16a34a" };
+// charts: the state's colour in three shades plus two neutrals, so every chart looks related
+const palette = () => {
+  const s = stateColors(currentState());
+  return { main: s.brand, light: s.brand400, pale: s.brand200, dark: s.brand700, grey: "#9ca3af", amber: "#d4a017" };
+};
+const partyColor = (p) => {
+  const c = palette();
+  return ({ DEPT: c.grey, RM: c.dark, GD: c.main, ML: c.light, MS: c.light, FPS: c.pale, FP: c.pale })[p] || "#cbd5e1";
+};
 const partyLabel = (p) => PARTY_LABELS[p] || p || "–";
 
 /* ------------------------------------------------------------ small parts */
@@ -297,12 +474,15 @@ const STAGE_LINK = {
   dept: ["/oemtagsassigndept", "AssignDept", "tags"], ricemill: ["/oemtagsassignricemill", "AssignRiceMill", "tags"],
   godown: ["/oemtagsassignfci", "BufferGodown", "tags"], mls: ["/oemtagsassignmls", "MLSPoint", "tags"], fps: ["/oemtagsassignrs", "FairPriceShop", "tags"],
 };
+// the same brand colour for every location type: the icon tells them apart
+const LOC_C = "var(--ui-primary)";
+const LOC_S = "var(--ui-primary-soft)";
 const LOCATIONS = {
-  DEPT: { label: "Department", icon: "fa-building", color: "#b45309", soft: "#fdf3e4", to: "/oemdepartments", perm: "Department", menu: "department" },
-  RM: { label: "Rice Mill", icon: "fa-industry", color: "#1d4ed8", soft: "#e8effd", to: "/tcsricemills", perm: "RiceMills", menu: "ricemill" },
-  GD: { label: "Godown", icon: "fa-warehouse", color: "#6d28d9", soft: "#f3edff", to: "/tcsfci", perm: "FCI", menu: "buffer" },
-  ML: { label: "MLS Point", icon: "fa-truck", color: "#c2410c", soft: "#fff1e8", to: "/tcsmls", perm: "MLStore", menu: "mls" },
-  FPS: { label: "Fair Price Shop", icon: "fa-store", color: "#047857", soft: "#e7f7f0", to: "/tcsfps", perm: "RationShop", menu: "fps" },
+  DEPT: { label: "Department", icon: "fa-building", color: LOC_C, soft: LOC_S, to: "/oemdepartments", perm: "Department", menu: "department" },
+  RM: { label: "Rice Mill", icon: "fa-industry", color: LOC_C, soft: LOC_S, to: "/tcsricemills", perm: "RiceMills", menu: "ricemill" },
+  GD: { label: "Godown", icon: "fa-warehouse", color: LOC_C, soft: LOC_S, to: "/tcsfci", perm: "FCI", menu: "buffer" },
+  ML: { label: "MLS Point", icon: "fa-truck", color: LOC_C, soft: LOC_S, to: "/tcsmls", perm: "MLStore", menu: "mls" },
+  FPS: { label: "Fair Price Shop", icon: "fa-store", color: LOC_C, soft: LOC_S, to: "/tcsfps", perm: "RationShop", menu: "fps" },
 };
 const ALERT_ICON = { danger: "fa-exclamation-circle", warning: "fa-exclamation-triangle", info: "fa-info-circle" };
 const DISPATCH_TONE = { Created: "gray", "In Transit": "orange", Received: "green", "Received Short": "red", Cancelled: "gray" };
@@ -476,8 +656,9 @@ function TagMovement({ refreshKey }) {
             <div className="db-chart">
               <Bar options={barOptions(false)} data={{
                 labels: series.map((d) => fmtDay(d.day)),
-                datasets: [{ label: "Movements", data: series.map((d) => d.count), backgroundColor: "#1a4f9c", borderRadius: 4, maxBarThickness: 26 }],
+                datasets: [{ label: "Movements", data: series.map((d) => d.count), backgroundColor: palette().main, borderRadius: 4, maxBarThickness: 26 }],
               }} />
+              {data && !series.some((d) => d.count) && <div className="db-chart-empty"><i className="fa fa-chart-bar" aria-hidden="true" />No movements in the last {days} days</div>}
             </div>
           </Box>
         </div>
@@ -487,7 +668,7 @@ function TagMovement({ refreshKey }) {
               {byParty.length ? (
                 <Doughnut options={doughnutOptions} data={{
                   labels: byParty.map((p) => partyLabel(p.partyType)),
-                  datasets: [{ data: byParty.map((p) => p.count), backgroundColor: byParty.map((p) => PARTY_COLORS[p.partyType] || "#94a3b8"), borderWidth: 0 }],
+                  datasets: [{ data: byParty.map((p) => p.count), backgroundColor: byParty.map((p) => partyColor(p.partyType)), borderWidth: 0 }],
                 }} />
               ) : <div className="db-empty">No movements in this period</div>}
             </div>
@@ -499,7 +680,7 @@ function TagMovement({ refreshKey }) {
               {places.length ? (
                 <Bar options={placeOptions} data={{
                   labels: places.map((p) => { const n = p.name || p.code || "–"; return n.length > 26 ? `${n.slice(0, 25)}…` : n; }),
-                  datasets: [{ label: "Movements", data: places.map((p) => p.count), backgroundColor: places.map((p) => PARTY_COLORS[p.partyType] || "#94a3b8"), borderRadius: 4, maxBarThickness: 20 }],
+                  datasets: [{ label: "Movements", data: places.map((p) => p.count), backgroundColor: places.map((p) => partyColor(p.partyType)), borderRadius: 4, maxBarThickness: 20 }],
                 }} />
               ) : <div className="db-empty">No movements in this period</div>}
             </div>
@@ -565,8 +746,8 @@ function RegistrationPacking({ refreshKey }) {
                 <Bar options={barOptions()} data={{
                   labels: reg.map((d) => fmtDay(d.day)),
                   datasets: [
-                    { label: "RFID tags", data: reg.map((d) => d.tags), backgroundColor: "#1a4f9c", borderRadius: 4, maxBarThickness: 24 },
-                    { label: "Tag boxes", data: reg.map((d) => d.boxes), backgroundColor: "#f59e0b", borderRadius: 4, maxBarThickness: 24 },
+                    { label: "RFID tags", data: reg.map((d) => d.tags), backgroundColor: palette().main, borderRadius: 4, maxBarThickness: 24 },
+                    { label: "Tag boxes", data: reg.map((d) => d.boxes), backgroundColor: palette().pale, borderRadius: 4, maxBarThickness: 24 },
                   ],
                 }} />
               ) : <div className="db-empty">{data ? "No tags or boxes created in this period" : "Loading…"}</div>}
@@ -580,8 +761,8 @@ function RegistrationPacking({ refreshKey }) {
                 <Bar options={barOptions()} data={{
                   labels: packing.map((w) => fmtDay(w.week)),
                   datasets: [
-                    { label: "Packed", data: packing.map((w) => w.packed), backgroundColor: "#0e7490", borderRadius: 4, maxBarThickness: 24 },
-                    { label: "Assigned", data: packing.map((w) => w.assigned), backgroundColor: "#16a34a", borderRadius: 4, maxBarThickness: 24 },
+                    { label: "Packed", data: packing.map((w) => w.packed), backgroundColor: palette().main, borderRadius: 4, maxBarThickness: 24 },
+                    { label: "Assigned", data: packing.map((w) => w.assigned), backgroundColor: palette().pale, borderRadius: 4, maxBarThickness: 24 },
                   ],
                 }} />
               ) : <div className="db-empty">{data ? "No boxes packed in the last 8 weeks" : "Loading…"}</div>}
@@ -645,41 +826,49 @@ function OEMWelcome() {
                 <div className="db-banner db-in">
                   <div>
                     <div className="eyebrow">{state.dept}</div>
-                    <h1>RFID Asset Management · {state.name}</h1>
-                    <p>Tags, trucks and stock across the public distribution chain</p>
+                    <h1>RFID Asset Management – Monitoring Dashboard</h1>
+                    <p>Consolidated view of rice mills, buffer godowns, MLS points, fair price shops and RFID tag movement across the distribution chain.</p>
                   </div>
                   <div className="db-actions">
-                    <select className="db-season" value={season} onChange={(e) => setSeason(e.target.value)} aria-label="Season">
-                      <option value="">All seasons</option>
-                      {seasons.map((s) => <option key={s.SeasonCode} value={s.SeasonCode}>{s.SeasonCode}{s.IsCurrent === "1" ? " (current)" : ""}</option>)}
-                    </select>
-                    <span className="db-live"><span className="dot" />{updatedAt ? `Updated ${updatedAt.toLocaleTimeString("en-IN")}` : "Loading…"}</span>
-                    <button type="button" className="db-btn" onClick={load} disabled={loading}>
-                      <i className={`fa fa-sync-alt${loading ? " db-spin" : ""}`} aria-hidden="true" />Refresh
-                    </button>
+                    <span className="db-live" role="status">
+                      <span className="dot" />
+                      {updatedAt ? <>Data as of <b>{updatedAt.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</b></> : "Loading…"}
+                    </span>
                     <button type="button" className="db-btn ghost" onClick={() => window.print()}>
                       <i className="fa fa-print" aria-hidden="true" />Print
                     </button>
+                    <button type="button" className="db-btn" onClick={load} disabled={loading}>
+                      <i className={`fa fa-sync-alt${loading ? " db-spin" : ""}`} aria-hidden="true" />Refresh
+                    </button>
                   </div>
+                </div>
+
+                {/* season filter (moved out of the banner) */}
+                <div className="db-filter">
+                  <label htmlFor="db-season">Season</label>
+                  <select id="db-season" className="form-select form-select-sm" value={season} onChange={(e) => setSeason(e.target.value)}>
+                    <option value="">All seasons</option>
+                    {seasons.map((s) => <option key={s.SeasonCode} value={s.SeasonCode}>{s.SeasonCode}{s.IsCurrent === "1" ? " (current)" : ""}</option>)}
+                  </select>
                 </div>
 
                 {error && <div className="db-err" role="alert">{error}</div>}
 
                 {/* ---------- 1. key numbers ---------- */}
                 <div className="db-kpis">
-                  <Kpi icon="fa-tags" color="#1d4ed8" soft="#e8effd" label="Total RFID tags" value={data ? k.totalTags : null} delay={0}
+                  <Kpi icon="fa-tags" color="var(--ui-primary)" soft="var(--ui-primary-soft)" label="Total RFID tags" value={data ? k.totalTags : null} delay={0}
                     foot={data ? `${fmt(k.activeTags)} active · ${fmt(k.inactive)} inactive` : ""}
                     link={can("Inventory") ? link("/oemrfidstock", "Inventory", "inventory") : link("/oemtagsdata", "TagsData")} />
-                  <Kpi icon="fa-route" color="#6d28d9" soft="#f3edff" label="In circulation" value={data ? k.inCirculation : null} delay={50}
+                  <Kpi icon="fa-route" color="var(--ui-primary)" soft="var(--ui-primary-soft)" label="In circulation" value={data ? k.inCirculation : null} delay={50}
                     foot={data ? `${fmtPct(pct(k.inCirculation, k.totalTags))} of all tags · ${fmt(k.notIssued)} not issued` : ""}
                     link={link("/oemactivecycles", "RFIDLifecycle", "lifecycle")} />
-                  <Kpi icon="fa-shipping-fast" color="#b54708" soft="#fff4ed" label="In transit now" value={data ? k.inTransit : null} delay={100}
+                  <Kpi icon="fa-shipping-fast" color="#b7791f" soft="#fdf6e3" label="In transit now" value={data ? k.inTransit : null} delay={100}
                     foot="Loaded, not unloaded yet" link={link("/oemactivecycles", "RFIDLifecycle", "lifecycle")} />
-                  <Kpi icon="fa-truck" color="#0e7490" soft="#e6f6f8" label="Open trucks" value={data ? k.openTrucks : null} delay={150}
+                  <Kpi icon="fa-truck" color="var(--ui-primary)" soft="var(--ui-primary-soft)" label="Open trucks" value={data ? k.openTrucks : null} delay={150}
                     foot={`Being loaded or on the road · ${seasonNote}`} link={link("/oemdispatches", "Dispatch")} />
                   <Kpi icon="fa-exclamation-triangle" color="#b42318" soft="#fef3f2" label="Short receipts" value={data ? k.shortReceipts : null} delay={200}
                     foot={data ? `${fmt(k.missingTags)} tags did not arrive` : ""} link={link("/oemdispatches", "Dispatch")} />
-                  <Kpi icon="fa-clipboard-list" color="#047857" soft="#e7f7f0" label="Pending UANs" value={data ? k.pendingUans : null} delay={250}
+                  <Kpi icon="fa-clipboard-list" color="#b7791f" soft="#fdf6e3" label="Pending UANs" value={data ? k.pendingUans : null} delay={250}
                     foot={data ? `${fmt(k.pendingBags)} bags waiting for tags` : ""} link={link("/oempendinguans", "PendingUAN", "tags")} />
                 </div>
 

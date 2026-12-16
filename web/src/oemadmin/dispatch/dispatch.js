@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Link, useLocation } from "react-router-dom";
 import { PageShell, Card, Empty, ModalPortal, apiUrl, apiError, fmtNum, fmtClock } from "../../common/TagJourney.js";
 import { can } from "../../common/permissions.js";
 import { STATUS_TONE } from "./dispatches.js";
 import LocationPicker from "./LocationPicker.js";
+import DeliveryFields, { deliveryFromDispatch } from "./DeliveryFields.js";
+import { downloadDispatchDoc } from "../../common/dispatchDocs.js";
 
 // =====================================================================
 // One dispatch: load tags -> dispatch -> receive.
@@ -40,6 +42,9 @@ function Dispatch() {
   const [busy, setBusy] = useState(false);
   const [tagFilter, setTagFilter] = useState("");
   const [editing, setEditing] = useState(null);
+  const [limits, setLimits] = useState(null); // FAQ limits from the server
+  const [ack, setAck] = useState(null); // acknowledgement form values, null = closed
+  const [docBusy, setDocBusy] = useState("");
   const canEdit = can("Dispatch", "edit");
   const canCancel = can("Dispatch", "delete");
 
@@ -50,6 +55,32 @@ function Dispatch() {
       .catch((e) => setError(apiError(e, "Unable to load the dispatch.")));
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    axios.get(apiUrl("dispatchRoutes/options")).then((r) => setLimits(r.data?.faqLimits || null)).catch(() => {});
+  }, []);
+
+  // arriving from the Truck Sheet Acknowledgement list (?ack=1) opens the acknowledgement form once
+  const autoAck = useRef(new URLSearchParams(location.search).get("ack") === "1");
+  useEffect(() => {
+    const dd = data?.dispatch;
+    if (autoAck.current && dd) {
+      autoAck.current = false;
+      if (dd.ack.status === "Pending" && ["In Transit", "Received", "Received Short"].includes(dd.status) && can("Dispatch", "edit")) {
+        setAck({ Verified: false, Moisture: "", BrokenPercent: dd.brokenPercent ?? "", ForeignMatter: "", Damaged: "", NetWeightMT: dd.netWeightMT ?? "", Remarks: "" });
+      }
+    }
+  }, [data]);
+
+  const makeDoc = async (kind) => {
+    setDocBusy(kind);
+    try {
+      await downloadDispatchDoc(kind, data, { limits });
+    } catch (e) {
+      setNotice({ tone: "err", text: `Unable to make the document: ${e?.message || e}` });
+    } finally {
+      setDocBusy("");
+    }
+  };
 
   const post = async (path, body, confirmText) => {
     if (confirmText && !window.confirm(confirmText)) return null;
@@ -90,6 +121,16 @@ function Dispatch() {
     const r = await post(`dispatchRoutes/update/${id}`, { ...editing, ExpectedBags: Number(editing.ExpectedBags) });
     if (r) setEditing(null);
   };
+  const saveAck = async (e) => {
+    e.preventDefault();
+    const r = await post(`dispatchRoutes/acknowledge/${id}`, ack);
+    if (r) setAck(null);
+  };
+  // readings above the FAQ limits (the server flags them and asks for a remark)
+  const ackOver = ack && limits ? [
+    ["moisture", ack.Moisture, limits.moisture], ["broken", ack.BrokenPercent, limits.brokenPercent],
+    ["foreign matter", ack.ForeignMatter, limits.foreignMatter], ["damaged / discoloured", ack.Damaged, limits.damaged],
+  ].filter(([, v, lim]) => v !== "" && Number(v) > lim).map(([n, v, lim]) => `${n} ${v}% (limit ${lim}%)`) : [];
 
   const d = data?.dispatch;
   const tags = useMemo(() => (data?.tags || []).filter((t) => !tagFilter || t.status === tagFilter), [data, tagFilter]);
@@ -100,7 +141,21 @@ function Dispatch() {
       title={d ? `${d.no}` : "Dispatch"}
       crumb={<Link to="/oemdispatches">Dispatches</Link>}
       subtitle={d ? `${d.legLabel} · UAN ${d.uan} · Season ${d.season}` : ""}
-      actions={d && <button type="button" className="btn btn-light btn-sm no-print" onClick={() => window.print()}><i className="fa fa-print me-1"></i>Print slip</button>}
+      actions={d && (
+        <div className="d-flex gap-2 flex-wrap no-print">
+          {[["cmr", "fa-file-invoice", d.leg === "RM_GD" ? "CMR" : "Delivery order"], ["truck", "fa-truck", "Truck sheet"], ["waybill", "fa-route", "Way bill"]].map(([k, icon, label]) => (
+            <button key={k} type="button" className="btn btn-outline-primary btn-sm" disabled={!!docBusy} onClick={() => makeDoc(k)} title={`Download the ${label} as a PDF`}>
+              <i className={`fa ${icon} me-1`}></i>{docBusy === k ? "Making…" : label}
+            </button>
+          ))}
+          {d.ack.status === "Acknowledged" && (
+            <button type="button" className="btn btn-outline-success btn-sm" disabled={!!docBusy} onClick={() => makeDoc("ack")}>
+              <i className="fa fa-clipboard-check me-1"></i>{docBusy === "ack" ? "Making…" : "Acknowledgement"}
+            </button>
+          )}
+          <button type="button" className="btn btn-light btn-sm" onClick={() => window.print()}><i className="fa fa-print me-1"></i>Print page</button>
+        </div>
+      )}
     >
       <style>{printCss}</style>
       {!id && <Card><Empty icon="fa-truck" title="No dispatch selected" text={<Link to="/oemdispatches">Open the dispatch list</Link>} /></Card>}
@@ -117,7 +172,7 @@ function Dispatch() {
                 {d.status === "Created" && canEdit && (
                   <>
                     <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy}
-                      onClick={() => setEditing({ Season: d.season, FromCode: d.from.code, ToCode: d.to.code, VehicleNo: d.vehicle || "", DriverName: d.driverName || "", DriverMobile: d.driverMobile || "", Commodity: d.commodity || "", ExpectedBags: d.expectedBags, QuantityQuintals: d.quintals ?? "", Remarks: d.remarks || "" })}>
+                      onClick={() => setEditing({ Season: d.season, FromCode: d.from.code, ToCode: d.to.code, VehicleNo: d.vehicle || "", DriverName: d.driverName || "", DriverMobile: d.driverMobile || "", Commodity: d.commodity || "", ExpectedBags: d.expectedBags, QuantityQuintals: d.quintals ?? "", Remarks: d.remarks || "", ...deliveryFromDispatch(d) })}>
                       <i className="fa fa-pen me-1"></i>Edit
                     </button>
                     <button type="button" className="btn btn-sm btn-primary" disabled={busy || !d.tagsLoaded}
@@ -157,6 +212,13 @@ function Dispatch() {
               <div><dt>Bags</dt><dd>{fmtNum(d.expectedBags)}{d.quintals !== null ? <small className="tj-muted"> · {fmtNum(d.quintals)} qtl</small> : null}</dd></div>
               <div><dt>Tags loaded</dt><dd>{fmtNum(d.tagsLoaded)}</dd></div>
               <div><dt>Tags received</dt><dd>{fmtNum(d.tagsReceived)}</dd></div>
+              <div><dt>Driver licence</dt><dd>{d.licenceNo || "–"}</dd></div>
+              <div><dt>Way bill</dt><dd>{d.wayBillNo ? <>{d.wayBillNo}<small className="tj-muted"> · {d.wayBillDate}</small></> : "–"}</dd></div>
+              <div><dt>Grade code</dt><dd>{d.gradeCode || "–"}</dd></div>
+              <div><dt>Bag type</dt><dd>{d.bagType || "–"}</dd></div>
+              <div><dt>Net weight</dt><dd>{d.netWeightMT !== null ? `${fmtNum(d.netWeightMT)} MT` : "–"}</dd></div>
+              <div><dt>Broken</dt><dd>{d.brokenPercent !== null ? `${d.brokenPercent} %` : "–"}</dd></div>
+              <div><dt>Flags</dt><dd>{[d.lastConsignment && "Last consignment", d.fineRice && "Fine rice"].filter(Boolean).join(", ") || "–"}</dd></div>
               {d.remarks && <div><dt>Remarks</dt><dd>{d.remarks}</dd></div>}
             </dl>
           </Card>
@@ -211,6 +273,33 @@ function Dispatch() {
                   </button>
                 </div>
               </div>
+            </Card>
+          )}
+
+          {["In Transit", "Received", "Received Short"].includes(d.status) && (
+            <Card
+              title="Truck sheet acknowledgement"
+              subtitle={d.ack.status === "Acknowledged" ? `Acknowledged ${fmtClock(d.ack.on)} by ${d.ack.by || "–"}` : "Verify the load and record the quality readings at the destination."}
+              actions={d.ack.status !== "Acknowledged" && canEdit && (
+                <button type="button" className="btn btn-sm btn-primary no-print" disabled={busy}
+                  onClick={() => setAck({ Verified: false, Moisture: "", BrokenPercent: d.brokenPercent ?? "", ForeignMatter: "", Damaged: "", NetWeightMT: d.netWeightMT ?? "", Remarks: "" })}>
+                  <i className="fa fa-clipboard-check me-1"></i>Acknowledge truck
+                </button>
+              )}
+            >
+              {d.ack.status === "Acknowledged" ? (
+                <dl className="tj-facts mb-0">
+                  <div><dt>FAQ result</dt><dd><span className={`tj-badge ${d.ack.faqOk === false ? "red" : "green"}`}>{d.ack.faqOk === false ? "Outside limits" : "Within limits"}</span></dd></div>
+                  <div><dt>Moisture</dt><dd>{d.ack.moisture !== null ? `${d.ack.moisture} %` : "–"}</dd></div>
+                  <div><dt>Broken</dt><dd>{d.ack.brokenPercent !== null ? `${d.ack.brokenPercent} %` : "–"}</dd></div>
+                  <div><dt>Foreign matter</dt><dd>{d.ack.foreignMatter !== null ? `${d.ack.foreignMatter} %` : "–"}</dd></div>
+                  <div><dt>Damaged / discoloured</dt><dd>{d.ack.damaged !== null ? `${d.ack.damaged} %` : "–"}</dd></div>
+                  <div><dt>Net weight received</dt><dd>{d.ack.netWeightMT !== null ? `${fmtNum(d.ack.netWeightMT)} MT` : "–"}</dd></div>
+                  {d.ack.remarks && <div><dt>Remarks</dt><dd>{d.ack.remarks}</dd></div>}
+                </dl>
+              ) : (
+                <p className="tj-muted mb-0">Not acknowledged yet.</p>
+              )}
             </Card>
           )}
 
@@ -297,6 +386,55 @@ function Dispatch() {
         </>
       )}
 
+      {ack && d && (
+        <ModalPortal>
+        <div className="tj-form-back" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setAck(null); }}>
+          <form className="tj-form" style={{ maxWidth: 680 }} onSubmit={saveAck} role="dialog" aria-modal="true" aria-labelledby="da-title">
+            <div className="tj-form-head">
+              <h5 id="da-title">Acknowledge {d.no}</h5>
+              <button type="button" className="btn-close" aria-label="Close" onClick={() => !busy && setAck(null)}></button>
+            </div>
+            <div className="tj-form-body">
+              <p className="tj-muted">
+                Vehicle <b>{d.vehicle || "–"}</b> · {fmtNum(d.expectedBags)} bags · {fmtNum(d.tagsReceived)} of {fmtNum(d.tagsLoaded)} tags received
+                {d.status === "In Transit" ? " · the truck is still In Transit (receive the tags separately)" : ""}
+              </p>
+              <div className="row g-3">
+                {[["Moisture", "Moisture %", true, limits?.moisture], ["BrokenPercent", "Broken %", false, limits?.brokenPercent],
+                  ["ForeignMatter", "Foreign matter %", false, limits?.foreignMatter], ["Damaged", "Damaged / discoloured %", false, limits?.damaged]].map(([k, label, req, lim]) => (
+                  <div className="col-md-3" key={k}>
+                    <label className="tj-label" htmlFor={`da-${k}`}>{label}{req && <span className="tj-req"> *</span>}</label>
+                    <input id={`da-${k}`} type="number" min="0" max="100" step="0.01" required={req} className="form-control"
+                      value={ack[k]} onChange={(e) => setAck({ ...ack, [k]: e.target.value })} />
+                    {lim !== undefined && <small className="tj-muted">limit {lim} %</small>}
+                  </div>
+                ))}
+                <div className="col-md-4">
+                  <label className="tj-label" htmlFor="da-net">Net weight received (MT)</label>
+                  <input id="da-net" type="number" min="0" step="0.001" className="form-control" value={ack.NetWeightMT} onChange={(e) => setAck({ ...ack, NetWeightMT: e.target.value })} />
+                </div>
+                <div className="col-md-8">
+                  <label className="tj-label" htmlFor="da-rem">Remarks{ackOver.length ? <span className="tj-req"> * required</span> : ""}</label>
+                  <input id="da-rem" className="form-control" maxLength={300} required={ackOver.length > 0} value={ack.Remarks} onChange={(e) => setAck({ ...ack, Remarks: e.target.value })} />
+                </div>
+                {ackOver.length > 0 && <div className="col-12"><div className="tj-alert err mb-0">Outside the FAQ limits: {ackOver.join(", ")}. The truck is flagged when acknowledged.</div></div>}
+                <div className="col-12">
+                  <div className="form-check">
+                    <input id="da-ver" type="checkbox" className="form-check-input" checked={ack.Verified} onChange={(e) => setAck({ ...ack, Verified: e.target.checked })} />
+                    <label className="form-check-label" htmlFor="da-ver">I have verified the load against the truck sheet and way bill, and the readings above are correct.</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="tj-form-foot">
+              <button type="button" className="btn btn-light" disabled={busy} onClick={() => setAck(null)}>Cancel</button>
+              <button type="submit" className="btn btn-primary" disabled={busy || !ack.Verified}>{busy ? "Saving…" : "Acknowledge"}</button>
+            </div>
+          </form>
+        </div>
+        </ModalPortal>
+      )}
+
       {editing && (
         <ModalPortal>
         <div className="tj-form-back" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) setEditing(null); }}>
@@ -341,6 +479,8 @@ function Dispatch() {
                   <label className="tj-label" htmlFor="de-com">Commodity</label>
                   <input id="de-com" className="form-control" maxLength={50} value={editing.Commodity} onChange={(e) => setEditing({ ...editing, Commodity: e.target.value })} />
                 </div>
+                <div className="col-12"><hr className="my-1" /><div className="tj-label mb-0">Delivery details</div></div>
+                <DeliveryFields prefix="de" form={editing} onChange={(p) => setEditing((f) => ({ ...f, ...p }))} />
                 <div className="col-12">
                   <label className="tj-label" htmlFor="de-rem">Remarks</label>
                   <input id="de-rem" className="form-control" maxLength={300} value={editing.Remarks} onChange={(e) => setEditing({ ...editing, Remarks: e.target.value })} />

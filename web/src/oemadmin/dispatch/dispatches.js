@@ -5,6 +5,7 @@ import { PageShell, Card, Stat, ModalPortal, apiUrl, apiError, fmtNum, fmtClock 
 import ServerTable, { esc, mono, numCell, badge, btn } from "../../common/ServerTable.js";
 import { can } from "../../common/permissions.js";
 import LocationPicker from "./LocationPicker.js";
+import DeliveryFields, { emptyDelivery } from "./DeliveryFields.js";
 
 // =====================================================================
 // Dispatches: our own CMR / UAN generation and truck tracking (no outside system).
@@ -17,7 +18,7 @@ import LocationPicker from "./LocationPicker.js";
 export const STATUS_TONE = { Created: "gray", "In Transit": "orange", Received: "green", "Received Short": "red", Cancelled: "gray" };
 
 const COLUMNS = [
-  { data: "DispatchNo", render: (v, t, r) => `<b>${mono(v)}</b><div class="tj-muted">UAN ${esc(r.UanNo)}</div>` },
+  { data: "DispatchNo", render: (v, t, r) => `<b>${mono(v)}</b><div class="tj-muted">UAN ${esc(r.UanNo)}${r.WayBillNo ? ` · WB ${esc(r.WayBillNo)}` : ""}</div>` },
   { data: "Leg", render: (v, t, r) => esc(r.legLabel) },
   { data: "Season", render: (v) => esc(v) },
   { data: "FromCode", render: (v, t, r) => `${esc(r.fromName || "")} <span class="tj-muted">(${esc(v)})</span>` },
@@ -26,13 +27,13 @@ const COLUMNS = [
   { data: "ExpectedBags", render: numCell },
   { data: "TagsLoaded", render: (v, t, r) => `${numCell(v)}${r.Status !== "Cancelled" && Number(v) !== Number(r.ExpectedBags) ? ' <span class="tj-badge orange" title="Tags loaded differ from the bags">≠</span>' : ""}` },
   { data: "TagsReceived", render: (v, t, r) => (["Received", "Received Short"].includes(r.Status) || Number(v) > 0 ? numCell(v) : '<span class="tj-muted">–</span>') },
-  { data: "Status", render: (v) => badge(v, STATUS_TONE[v] || "gray") },
+  { data: "Status", render: (v, t, r) => `${badge(v, STATUS_TONE[v] || "gray")}${r.AckStatus === "Acknowledged" ? `<div>${badge(r.AckFaqOk === "0" ? "Ack · FAQ flag" : "Acknowledged", r.AckFaqOk === "0" ? "red" : "green")}</div>` : ""}` },
   { data: "CreatedOn", render: (v, t, r) => `${esc(fmtClock(v))}${r.DispatchedOn ? `<div class="tj-muted">Left ${esc(fmtClock(r.DispatchedOn))}</div>` : ""}` },
   { data: null, render: () => btn("open", "Open", "fa-folder-open") },
 ];
 const HEADERS = ["Document / UAN", "Leg", "Season", "From", "To", "Vehicle", "Bags", "Tags loaded", "Tags received", "Status", "Created", "Action"];
 
-const EMPTY = { Leg: "RM_GD", Season: "", FromCode: "", ToCode: "", VehicleNo: "", DriverName: "", DriverMobile: "", Commodity: "CMR rice", ExpectedBags: "", QuantityQuintals: "", Remarks: "" };
+const EMPTY = { Leg: "RM_GD", Season: "", FromCode: "", ToCode: "", VehicleNo: "", DriverName: "", DriverMobile: "", Commodity: "CMR rice", ExpectedBags: "", QuantityQuintals: "", Remarks: "", ...emptyDelivery };
 
 function Dispatches() {
   const navigate = useNavigate();
@@ -90,7 +91,7 @@ function Dispatches() {
       )}
     >
       {options && !options.ready && (
-        <div className="tj-alert err">The dispatch tables are missing. Run <code>node scripts/add-dispatch-tables.mjs</code> in the backend folder.</div>
+        <div className="tj-alert err">The dispatch tables are missing or old. In the backend folder run <code>node scripts/add-dispatch-tables.mjs</code> and then <code>node scripts/add-dispatch-details.mjs</code>.</div>
       )}
       {error && <div className="tj-alert err" role="alert">{error}</div>}
 
@@ -103,6 +104,8 @@ function Dispatches() {
           onClick={() => setStatus(status === "Received" ? "" : "Received")} on={status === "Received"} />
         <Stat icon="fa-exclamation-triangle" color="#b42318" soft="#fef3f2" value={cnt("Received Short")} label="Received short"
           hint={summary ? `${fmtNum(summary.tags.missing)} tags missing` : ""} onClick={() => setStatus(status === "Received Short" ? "" : "Received Short")} on={status === "Received Short"} />
+        <Stat icon="fa-clipboard-check" color="#175cd3" soft="#eff8ff" value={summary ? summary.ackDue : null} label="Awaiting acknowledgement"
+          hint="Open the truck sheet acknowledgement" onClick={() => navigate("/oemtruckack")} />
       </div>
 
       <div className="tj-tabs" role="tablist">
@@ -209,6 +212,8 @@ function Dispatches() {
                   <label className="tj-label" htmlFor="nd-com">Commodity</label>
                   <input id="nd-com" className="form-control" maxLength={50} value={form.Commodity} onChange={(e) => setForm({ ...form, Commodity: e.target.value })} />
                 </div>
+                <div className="col-12"><hr className="my-1" /><div className="tj-label mb-0">Delivery details</div></div>
+                <DeliveryFields prefix="nd" form={form} onChange={(p) => setForm((f) => ({ ...f, ...p }))} />
                 <div className="col-12">
                   <label className="tj-label" htmlFor="nd-rem">Remarks</label>
                   <input id="nd-rem" className="form-control" maxLength={300} value={form.Remarks} onChange={(e) => setForm({ ...form, Remarks: e.target.value })} />

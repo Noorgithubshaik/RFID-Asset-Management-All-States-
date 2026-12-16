@@ -12,6 +12,8 @@ import {
     dispatchTruck,
     receiveTruck,
     cancelDispatch,
+    acknowledgeDispatch,
+    getCmrSummary,
 } from "../controllers/DispatchController.js";
 
 const router = express.Router();
@@ -27,4 +29,6 @@ router.post("/removeTags/:id", removeDispatchTags);
 router.post("/dispatch/:id", dispatchTruck);
 router.post("/receive/:id", receiveTruck);
 router.post("/cancel/:id", cancelDispatch);
+router.post("/acknowledge/:id", acknowledgeDispatch);
+router.get("/cmrSummary", getCmrSummary);
 export default router;

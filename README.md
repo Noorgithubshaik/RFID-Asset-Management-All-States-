@@ -51,6 +51,20 @@ Module names (Rice Mill, Buffer Godown, MLS Point, FPS, CMR, ...) are the same f
   activity. Backend: `POST /tagsHistoryRoutes/getActivitySummary`.
 - **Intro animation** on the sign-in page (once per browser session, with Skip).
 
+## CMR / truck documents (from the AP Paddy Procurement Portal video)
+Menu *Dispatch (CMR / Truck)*, permission `Dispatch`. Needs, once, in `backend/`:
+`node scripts/add-dispatch-tables.mjs` then `node scripts/add-dispatch-details.mjs`.
+- **Delivery details** on a dispatch (Custom Milled Rice Delivery form): way bill no / date (unique
+  per state), driver licence, grade code, bag type, net weight (MT), broken %, last consignment, fine rice.
+- **PDF documents** on the dispatch page: CMR / delivery order, truck sheet (every box and tag),
+  way bill, acknowledgement receipt. Each has a QR code of the document number and UAN.
+- **Truck Sheet Acknowledgement** (`/oemtruckack`): trucks by date range / season, awaiting or done.
+  The receiver ticks the verification statement and enters moisture, broken %, foreign matter,
+  damaged % and net weight received. Readings over the FAQ limits (`FAQ_LIMITS` in
+  `DispatchController.js`: 14 / 25 / 1 / 5 %) are flagged and need a remark.
+- **Milling CMR View** (`/oemcmrview`): season + leg, *Get details*: per rice mill totals
+  (trucks, bags, MT, in transit, delivered, awaiting acknowledgement, FAQ flagged), Excel download.
+
 ## Database
 
 **New install:** `backend/database/rfidassetmanagement.sql` creates the `rfidassetmanagement` database

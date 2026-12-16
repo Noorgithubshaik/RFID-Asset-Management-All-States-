@@ -197,6 +197,75 @@ const sideMenuStyles = `
   @media (max-width: 991px) {
     #sidebar-menu { padding-left: 10px; padding-right: 10px; }
   }
+
+  /* ================= Classic: white menu, big centred logo, gradient pill + gold edge for the selected page ================= */
+  .vertical-menu { background: #ffffff !important; border-right: 1px solid var(--ui-border, #e6e8ec); box-shadow: none; }
+
+  /* brand block: big logo centred, name under it */
+  .rm-side-brand { flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 6px !important;
+    padding: 18px 12px 16px !important; text-align: center !important; border-bottom: 1px solid var(--ui-border, #e6e8ec); }
+  .rm-side-brand img { height: 80px !important; width: 80px !important; object-fit: contain; }
+  .rm-side-brand-text { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }
+  .rm-side-brand .t { margin: 0 !important; color: var(--brand-700, #0b2a5b); font-size: 15.5px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+  .rm-side-brand .s { color: var(--ui-muted, #64748b); font-size: 11px; font-weight: 600; line-height: 1.3; max-width: 226px; }
+  body.vertical-collpsed .rm-side-brand-text { display: none; }
+  body.vertical-collpsed .rm-side-brand { padding: 12px 6px !important; }
+  body.vertical-collpsed .rm-side-brand img { height: 40px !important; width: 40px !important; }
+
+  #sidebar-menu { padding: 16px 12px 28px; }
+  #sidebar-menu .menu-title { color: #94a3b8 !important; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; padding: 6px 14px 10px; }
+  #side-menu > li.menu-title:not(:first-child) { border-top: 0; margin-top: 10px; padding-top: 10px; }
+  #side-menu > li { margin: 3px 0; }
+
+  #side-menu a.mennnu { color: #334155 !important; font-weight: 600; font-size: 14px; min-height: 44px;
+    border-radius: 10px; gap: 12px; padding: 10px 14px; }
+  #side-menu a.mennnu > i { color: #475569 !important; font-size: 19px; }
+  #side-menu a.has-arrow > span { padding-right: 14px; }
+  #side-menu a.has-arrow::after { right: 14px; border-color: #64748b !important; }
+  #side-menu a.mennnu:hover { color: #0f172a !important; background-color: #f1f5f9 !important; }
+  #side-menu a.mennnu:hover > i { color: #0f172a !important; }
+
+  /* open group: darker text, soft background */
+  #side-menu > li > a.has-arrow.active { color: #0f172a !important; background: #f1f5f9 !important; box-shadow: none; }
+  #side-menu > li > a.has-arrow.active > i { color: var(--brand, #0b2a5b) !important; }
+  #side-menu > li > a.has-arrow.active::after { border-color: #0f172a !important; }
+
+  /* selected page: state-colour gradient pill with a gold left edge */
+  #side-menu > li > a.mennnu.active:not(.has-arrow),
+  #side-menu .sub-menu a.mennnu.active,
+  #side-menu .sub-menu a.mennnu.active:hover {
+    color: #ffffff !important;
+    background: linear-gradient(120deg, var(--brand, #0b2a5b) 0%, var(--brand-500, #1a4f9c) 100%) !important;
+    box-shadow: inset 4px 0 0 #fbbf24, 0 8px 16px -8px rgba(var(--brand-rgb, 11, 42, 91), .65);
+    font-weight: 650;
+  }
+  #side-menu > li > a.mennnu.active:not(.has-arrow) > i { color: #ffffff !important; }
+
+  #side-menu .sub-menu { border-left: 1px solid #e2e8f0; margin: 2px 0 6px 24px; padding: 2px 0 2px 10px; }
+  #side-menu .sub-menu a.mennnu { color: #475569 !important; font-size: 13px; font-weight: 500; min-height: 36px; padding: 8px 12px; }
+  #side-menu .sub-menu a.mennnu::before { display: block; background: #cbd5e1; }
+  #side-menu .sub-menu a.mennnu.active::before { background: #fbbf24; }
+
+  /* icon-only menu: light fly-out */
+  body.vertical-collpsed .vertical-menu #sidebar-menu > ul > li:hover > a { background: var(--n-100, #f1f3f5) !important; color: var(--ui-ink, #111827) !important; }
+  body.vertical-collpsed .vertical-menu #sidebar-menu > ul > li > ul {
+    background: #ffffff !important; border: 1px solid var(--ui-border, #e6e8ec); border-radius: 0 8px 8px 0; box-shadow: 0 8px 24px -8px rgba(17,24,39,.18);
+  }
+
+  /* dark mode */
+  [data-theme="dark"] .vertical-menu { background: #11161d !important; border-right-color: #262d36; }
+  [data-theme="dark"] .rm-side-brand { border-bottom-color: #262d36; }
+  [data-theme="dark"] #side-menu a.mennnu, [data-theme="dark"] #side-menu .sub-menu a.mennnu { color: #b1bac4 !important; }
+  [data-theme="dark"] #side-menu a.mennnu:hover { background-color: #1a212b !important; color: #f0f3f6 !important; }
+  [data-theme="dark"] #side-menu > li > a.has-arrow.active { background: transparent !important; color: #f0f3f6 !important; }
+  [data-theme="dark"] #side-menu > li > a.mennnu.active:not(.has-arrow),
+  [data-theme="dark"] #side-menu .sub-menu a.mennnu.active,
+  [data-theme="dark"] #side-menu .sub-menu a.mennnu.active:hover {
+    background: linear-gradient(120deg, var(--brand, #0b2a5b) 0%, var(--brand-500, #1a4f9c) 100%) !important; color: #ffffff !important; }
+  [data-theme="dark"] .rm-side-brand .t { color: #f0f3f6; }
+  [data-theme="dark"] #side-menu > li > a.has-arrow.active { background: #1a212b !important; }
+  [data-theme="dark"] #side-menu .sub-menu { border-left-color: #262d36; }
+  [data-theme="dark"] body.vertical-collpsed .vertical-menu #sidebar-menu > ul > li > ul { background: #151b23 !important; border-color: #262d36; }
 `;
 
 function SideMenu() {
@@ -339,8 +408,11 @@ function SideMenu() {
           }}
         >
           <img src={state.logo} alt={`${state.dept} logo`} />
-          <span className="t">RFID Asset Management</span>
-          <span className="s">{state.dept}</span>
+          <span className="rm-side-brand-text" style={{ minWidth: 0 }}>
+            <span className="t">RFID Asset Management</span>
+            {/* "Andhra Pradesh State Civil Supplies ..." -> "A.P. State Civil Supplies ..." */}
+            <span className="s" title={state.dept}>{state.dept.replace(state.name, state.short)}</span>
+          </span>
         </Link>
         <div data-simplebar className="h-100">
           <div id="sidebar-menu">
@@ -383,7 +455,11 @@ function SideMenu() {
               {showTagBoxes && item("/oemtagboxes", "bx-box", "Tag Boxes")}
 
               {(showDispatch || showTracking || showLifecycle || showInventory) && title("Tracking")}
-              {showDispatch && item("/oemdispatches", "bxs-truck", "Dispatches (CMR / UAN)", ["/oemdispatches", "/oemdispatch"])}
+              {showDispatch && group("dispatch", "dispatchMenu", "bxs-truck", "Dispatch & CMR", [
+                sub("/oemdispatches", "Dispatches (CMR / UAN)"),
+                sub("/oemtruckack", "Truck Sheet Acknowledgement"),
+                sub("/oemcmrview", "Milling CMR View"),
+              ])}
               {showTracking && item("/oemrfidtracking", "bx-target-lock", "RFID Tracking")}
               {showLifecycle && group("lifecycle", "lifecycleMenu", "bx-sync", "RFID Lifecycle", [
                 sub("/oemactivecycles", "Active Cycles"),
